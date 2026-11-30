@@ -13,8 +13,10 @@ import {
   SIM_DIMMER_FAN_ID,
   SIM_DIMMABLE_LIGHT_ID,
   SIM_DIRECTION_FAN_ID,
+  SIM_FLAME_BUTTON_FIREPLACE_ID,
   SIM_FLAME_FIREPLACE_ID,
   SIM_GENERIC_ID,
+  SIM_ON_OFF_FLAME_FIREPLACE_ID,
   SIM_LIGHT_ID,
   SIM_LIGHT_FAN_ID,
   SIM_AWNING_SHADE_ID,
@@ -212,6 +214,12 @@ describe('Bond simulator', () => {
       type: 'FP',
     });
     expect(flameFireplace.body.actions).to.deep.equal(['TogglePower', 'SetFlame']);
+
+    const onOffFireplace = await request(port, 'GET', `/v2/devices/${SIM_ON_OFF_FLAME_FIREPLACE_ID}`, undefined, DEFAULT_TOKEN);
+    const flameButtonFireplace = await request(port, 'GET', `/v2/devices/${SIM_FLAME_BUTTON_FIREPLACE_ID}`, undefined, DEFAULT_TOKEN);
+    expect(list.body).to.include.keys(SIM_ON_OFF_FLAME_FIREPLACE_ID, SIM_FLAME_BUTTON_FIREPLACE_ID);
+    expect(onOffFireplace.body.actions).to.deep.equal(['TurnOn', 'TurnOff', 'SetFlame']);
+    expect(flameButtonFireplace.body.actions).to.deep.equal(['TogglePower', 'TurnOn', 'TurnOff', 'IncreaseFlame', 'DecreaseFlame']);
   });
 
   it('returns the generic device catalog with expected capability shapes', async () => {
@@ -713,6 +721,60 @@ describe('Bond simulator', () => {
         b: { power: 1, flame: 35 },
       },
     ]);
+  });
+
+  it('turns a fireplace on and off with discrete TurnOn/TurnOff', async () => {
+    const path = `/v2/devices/${SIM_ON_OFF_FLAME_FIREPLACE_ID}`;
+    // TurnOn twice stays on — unlike TogglePower, repeating it never inverts state.
+    await request(port, 'PUT', `${path}/actions/TurnOn`, {}, DEFAULT_TOKEN);
+    await request(port, 'PUT', `${path}/actions/TurnOn`, {}, DEFAULT_TOKEN);
+    expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ power: 1, flame: 50 });
+
+    const response = await request(port, 'PUT', `${path}/actions/TurnOff`, {}, DEFAULT_TOKEN);
+    expect(response.statusCode).to.equal(200);
+    expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ power: 0, flame: 50 });
+  });
+
+  it('rejects TogglePower on a fireplace that only advertises TurnOn/TurnOff', async () => {
+    const response = await request(port, 'PUT', `/v2/devices/${SIM_ON_OFF_FLAME_FIREPLACE_ID}/actions/TogglePower`, {}, DEFAULT_TOKEN);
+    expect(response.statusCode).to.equal(404);
+  });
+
+  it('IncreaseFlame steps the flame up and implicitly turns the fireplace on', async () => {
+    const path = `/v2/devices/${SIM_FLAME_BUTTON_FIREPLACE_ID}`;
+    const response = await request(port, 'PUT', `${path}/actions/IncreaseFlame`, { argument: 1 }, DEFAULT_TOKEN);
+    const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
+
+    expect(response.statusCode).to.equal(200);
+    expect(state.body).to.deep.equal({ power: 1, flame: 51 });
+    expect(bpupPackets).to.deep.equal([
+      {
+        B: DEFAULT_BOND_ID,
+        t: `devices/${SIM_FLAME_BUTTON_FIREPLACE_ID}/state`,
+        m: 4,
+        b: { power: 1, flame: 51 },
+      },
+    ]);
+  });
+
+  it('DecreaseFlame steps the flame down but never below 1', async () => {
+    const path = `/v2/devices/${SIM_FLAME_BUTTON_FIREPLACE_ID}`;
+    await request(port, 'PATCH', `${path}/state`, { power: 1, flame: 2 }, DEFAULT_TOKEN);
+    await request(port, 'PUT', `${path}/actions/DecreaseFlame`, { argument: 1 }, DEFAULT_TOKEN);
+    await request(port, 'PUT', `${path}/actions/DecreaseFlame`, { argument: 1 }, DEFAULT_TOKEN);
+    const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
+
+    expect(state.body).to.deep.equal({ power: 1, flame: 1 });
+  });
+
+  it('ignores DecreaseFlame while the fireplace is off', async () => {
+    const path = `/v2/devices/${SIM_FLAME_BUTTON_FIREPLACE_ID}`;
+    const response = await request(port, 'PUT', `${path}/actions/DecreaseFlame`, { argument: 1 }, DEFAULT_TOKEN);
+    const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
+
+    expect(response.statusCode).to.equal(200);
+    expect(state.body).to.deep.equal({ power: 0, flame: 50 });
+    expect(bpupPackets).to.deep.equal([]);
   });
 
   it('rejects SetFlame on a fireplace that does not advertise it', async () => {

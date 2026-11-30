@@ -58,6 +58,23 @@ describe('FireplaceAccessory', () => {
       expect(svc).to.not.be.undefined;
     });
 
+    it('creates Flame Up/Down buttons when IncreaseFlame/DecreaseFlame exist without SetFlame', () => {
+      const { accessory } = buildFireplace([Action.TurnOn, Action.TurnOff, Action.IncreaseFlame, Action.DecreaseFlame]);
+      expect(accessory.getServiceById(ServiceTokens.Switch, 'IncreaseFlame')).to.not.be.undefined;
+      expect(accessory.getServiceById(ServiceTokens.Switch, 'DecreaseFlame')).to.not.be.undefined;
+    });
+
+    it('does NOT create Flame Up/Down buttons when SetFlame is available', () => {
+      const { accessory } = buildFireplace([Action.TogglePower, Action.SetFlame, Action.IncreaseFlame, Action.DecreaseFlame]);
+      expect(accessory.getServiceById(ServiceTokens.Switch, 'IncreaseFlame')).to.be.undefined;
+      expect(accessory.getServiceById(ServiceTokens.Switch, 'DecreaseFlame')).to.be.undefined;
+    });
+
+    it('does not log an error for a TurnOn/TurnOff-only fireplace', () => {
+      const { platform } = buildFireplace([Action.TurnOn, Action.TurnOff]);
+      sinon.assert.notCalled(platform.error as sinon.SinonStub);
+    });
+
     it('logs error when TogglePower action is missing', () => {
       const device = DeviceFactory.createDevice({ type: DeviceType.Fireplace, actions: [Action.Stop] });
       const platform = createMockPlatform();
@@ -140,6 +157,39 @@ describe('FireplaceAccessory', () => {
       on.value = false;
       await on.simulateSet(true);
       sinon.assert.calledWith(bond.api.togglePower as sinon.SinonStub, device);
+    });
+
+    it('calls setPower with the requested value when TurnOn/TurnOff exist', async () => {
+      const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.TurnOn, Action.TurnOff]);
+      const on = accessory.getServiceById(ServiceTokens.Switch, 'Flame')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = true;
+      await on.simulateSet(false);
+      sinon.assert.calledWith(bond.api.setPower as sinon.SinonStub, device, false);
+      sinon.assert.notCalled(bond.api.togglePower as sinon.SinonStub);
+    });
+
+    it('calls setPower for a flame fireplace with TurnOn/TurnOff', async () => {
+      const { accessory, bond, device } = buildFireplace([Action.SetFlame, Action.TurnOn, Action.TurnOff]);
+      const on = accessory.getServiceById(ServiceTokens.Lightbulb, 'Flame')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = false;
+      await on.simulateSet(true);
+      sinon.assert.calledWith(bond.api.setPower as sinon.SinonStub, device, true);
+    });
+
+    it('calls increaseFlame / decreaseFlame from the flame buttons', async () => {
+      const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.IncreaseFlame, Action.DecreaseFlame]);
+      const up = accessory.getServiceById(ServiceTokens.Switch, 'IncreaseFlame')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      const down = accessory.getServiceById(ServiceTokens.Switch, 'DecreaseFlame')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      up.value = false;
+      down.value = false;
+      await up.simulateSet(true);
+      await down.simulateSet(true);
+      sinon.assert.calledWith(bond.api.increaseFlame as sinon.SinonStub, device);
+      sinon.assert.calledWith(bond.api.decreaseFlame as sinon.SinonStub, device);
     });
 
     it('calls setFlame with value when flame level changes', async () => {

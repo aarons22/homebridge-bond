@@ -44,6 +44,8 @@ function deviceCapabilities(device) {
     position: device.actions.includes('SetPosition'),
     preset: device.actions.includes('Preset'),
     flame: device.actions.includes('SetFlame'),
+    flameButtons: device.actions.includes('IncreaseFlame') && device.actions.includes('DecreaseFlame'),
+    onOff: device.actions.includes('TurnOn') && device.actions.includes('TurnOff'),
     togglePower: device.actions.includes('TogglePower'),
   };
 }
@@ -211,8 +213,20 @@ function renderFireplaceControls(device, capabilities) {
   const powerOn = device.state.power === 1;
   const flame = device.state.flame ?? 0;
 
+  const powerAction = capabilities.onOff ? (powerOn ? 'TurnOff' : 'TurnOn') : 'TogglePower';
+
   return renderControlSection('Fireplace', `
-    ${renderToggleControl(device, 'TogglePower', 'Power', powerOn)}
+    ${renderToggleControl(device, powerAction, 'Power', powerOn)}
+    ${capabilities.flameButtons && !capabilities.flame ? `
+      <div class="slider-control">
+        <span>Flame</span>
+        <strong>${flame}%</strong>
+      </div>
+      <div class="button-row">
+        ${renderActionButton(device, 'DecreaseFlame', 'Flame Down', 'secondary-button')}
+        ${renderActionButton(device, 'IncreaseFlame', 'Flame Up', 'secondary-button')}
+      </div>
+    ` : ''}
     ${capabilities.flame ? `
       <label class="slider-control">
         <span>Flame</span>

@@ -252,7 +252,13 @@ export class FlameService {
 
   private observePower(platform: BondPlatform, bond: Bond, device: Device, accessory: PlatformAccessory) {
     Observer.set(this.on, async (value) => {
-      await bond.api.togglePower(device)
+      // Prefer explicit TurnOn/TurnOff. TogglePower flips whatever the fireplace is
+      // actually doing, so it inverts the controls once Bond's state drifts.
+      const promise = Device.hasOffOn(device)
+        ? bond.api.setPower(device, value)
+        : bond.api.togglePower(device);
+
+      await promise
         .then(() => {
           platform.debug(accessory, `Set flame power: ${value}`);
         })

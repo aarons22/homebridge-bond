@@ -22,7 +22,9 @@ This plugin currently supports the following devices and features:
   - Generic Device
     - On / Off (appears as switch in HomeKit)
   - Fireplace
-    - Flame On / Off (appears as switch in HomeKit)
+    - Flame On / Off (appears as switch in HomeKit). Uses explicit `TurnOn`/`TurnOff` when the Bond has them, so HomeKit stays correct even if Bond's tracked state drifts.
+    - Flame level (appears as a dimmable light when the Bond supports `SetFlame`)
+    - Flame Up / Flame Down buttons (when the Bond has `IncreaseFlame`/`DecreaseFlame` but not `SetFlame`)
 
 
 You can view the backlog of features [here](https://github.com/aarons22/homebridge-bond/). Feel free to add a feature request in the Issues tab!

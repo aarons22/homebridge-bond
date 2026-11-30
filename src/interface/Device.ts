@@ -87,8 +87,17 @@ export namespace Device {
     return device.actions.some(r => fan.includes(r));
   }
 
+  // A fireplace can be powered on/off with either TogglePower or TurnOn + TurnOff.
+  export function FPhasPower(device: Device): boolean {
+    return FPhasToggle(device) || hasOffOn(device);
+  }
+
   export function FPhasFlame(device: Device): boolean {
-    const required = [Action.SetFlame, Action.TogglePower];
+    return device.actions.includes(Action.SetFlame) && FPhasPower(device);
+  }
+
+  export function FPcanIncreaseDecreaseFlame(device: Device): boolean {
+    const required = [Action.IncreaseFlame, Action.DecreaseFlame];
     return required.every(r => device.actions.includes(r));
   }
 
