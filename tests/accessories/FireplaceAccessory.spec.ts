@@ -10,6 +10,7 @@ import { PlatformAccessory } from 'homebridge';
 import { MockPlatformAccessory, MockCharacteristic, CharacteristicTokens, ServiceTokens } from '../helpers/hapStubs';
 import { createMockPlatform, createMockBond } from '../helpers/platformStubs';
 import { DeviceFactory } from '../factories/device';
+import { FlameService } from '../../src/Services';
 
 function buildFireplace(actions: Action[], configOverrides?: Record<string, unknown>) {
   const device = DeviceFactory.createDevice({ type: DeviceType.Fireplace, actions });
@@ -190,6 +191,63 @@ describe('FireplaceAccessory', () => {
       await down.simulateSet(true);
       sinon.assert.calledWith(bond.api.increaseFlame as sinon.SinonStub, device);
       sinon.assert.calledWith(bond.api.decreaseFlame as sinon.SinonStub, device);
+    });
+
+    describe('toggle-only fireplace with flame', () => {
+      const originalSettle = FlameService.flameSettleMs;
+      beforeEach(() => {
+        FlameService.flameSettleMs = 0;
+      });
+      afterEach(() => {
+        FlameService.flameSettleMs = originalSettle;
+      });
+
+      function chars(accessory: MockPlatformAccessory) {
+        const svc = accessory.getServiceById(ServiceTokens.Lightbulb, 'Flame')!;
+        return {
+          on: svc.getCharacteristic(CharacteristicTokens.On) as MockCharacteristic,
+          brightness: svc.getCharacteristic(CharacteristicTokens.Brightness) as MockCharacteristic,
+        };
+      }
+
+      it('turns on with SetFlame at the last flame level instead of TogglePower', async () => {
+        const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.SetFlame]);
+        const { on, brightness } = chars(accessory);
+        on.value = false;
+        brightness.value = 30;
+        await on.simulateSet(true);
+        sinon.assert.calledOnceWithExactly(bond.api.setFlame as sinon.SinonStub, device, 30);
+        sinon.assert.notCalled(bond.api.togglePower as sinon.SinonStub);
+      });
+
+      it('turns on with the default flame when the last level is 0', async () => {
+        const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.SetFlame]);
+        const { on, brightness } = chars(accessory);
+        on.value = false;
+        brightness.value = 0;
+        await on.simulateSet(true);
+        sinon.assert.calledOnceWithExactly(bond.api.setFlame as sinon.SinonStub, device, FlameService.defaultFlame);
+      });
+
+      it('does not toggle back off when On and Brightness arrive together', async () => {
+        const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.SetFlame]);
+        const { on, brightness } = chars(accessory);
+        on.value = false;
+        brightness.value = 50;
+        // HAP runs both write handlers concurrently for a single request.
+        await Promise.all([brightness.simulateSet(2), on.simulateSet(true)]);
+        sinon.assert.calledOnceWithExactly(bond.api.setFlame as sinon.SinonStub, device, 2);
+        sinon.assert.notCalled(bond.api.togglePower as sinon.SinonStub);
+      });
+
+      it('still uses TogglePower to turn off', async () => {
+        const { accessory, bond, device } = buildFireplace([Action.TogglePower, Action.SetFlame]);
+        const { on } = chars(accessory);
+        on.value = true;
+        await on.simulateSet(false);
+        sinon.assert.calledWith(bond.api.togglePower as sinon.SinonStub, device);
+        sinon.assert.notCalled(bond.api.setFlame as sinon.SinonStub);
+      });
     });
 
     it('calls setFlame with value when flame level changes', async () => {
