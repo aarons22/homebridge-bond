@@ -26,6 +26,7 @@ export const SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID = '00000110';
 export const SIM_TOGGLE_SHADE_ID = '00000201';
 export const SIM_POSITION_SHADE_ID = '00000202';
 export const SIM_AWNING_SHADE_ID = '00000203';
+export const SIM_SOMFY_SHADE_ID = '00000204';
 export const SIM_BASIC_FIREPLACE_ID = '00000301';
 export const SIM_FLAME_FIREPLACE_ID = '00000302';
 export const SIM_ON_OFF_FLAME_FIREPLACE_ID = '00000303';
@@ -411,6 +412,23 @@ export class BondSimulatorServer {
         },
       },
       {
+        // Somfy RTS-style shade: discrete Up/Down (Open/Close) plus a "My" button,
+        // which Bond exposes as both Preset and Hold (same RF command). Per the Bond
+        // API, after Hold the shade's real position is unknown and Bond reports it
+        // as open (used to reproduce #200 / #262).
+        id: SIM_SOMFY_SHADE_ID,
+        name: 'Somfy Shade',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'MS',
+        actions: ['Open', 'Close', 'ToggleOpen', 'Hold', 'Preset'],
+        properties: {
+          trust_state: false,
+        },
+        state: {
+          open: 0,
+        },
+      },
+      {
         id: SIM_BASIC_FIREPLACE_ID,
         name: 'Basic Fireplace',
         location: DEFAULT_DEVICE_LOCATION,
@@ -775,12 +793,26 @@ export class BondSimulatorServer {
       return this.toggleOpen(deviceId);
     }
 
+    if (actionName === 'Open') {
+      return this.setOpen(deviceId, 1);
+    }
+
+    if (actionName === 'Close') {
+      return this.setOpen(deviceId, 0);
+    }
+
+    if (actionName === 'Hold') {
+      // Bond API: "When Hold is called the device is now in an unknown state and will show as open."
+      return this.setOpen(deviceId, 1);
+    }
+
     if (actionName === 'SetPosition' && typeof body.argument === 'number') {
       return this.setPosition(deviceId, body.argument);
     }
 
     if (actionName === 'Preset') {
-      return this.setPosition(deviceId, 50);
+      // Position shades move to 50; shades without position just report open.
+      return device.state.position !== undefined ? this.setPosition(deviceId, 50) : this.setOpen(deviceId, 1);
     }
 
     if (actionName === 'TogglePower') {
@@ -916,6 +948,20 @@ export class BondSimulatorServer {
       device.state.light = 1;
     }
     device.state[field] = value;
+    this.broadcastState(device.id);
+    return true;
+  }
+
+  private setOpen(deviceId: string, value: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state.open === undefined) {
+      return false;
+    }
+
+    device.state.open = value;
+    if (device.state.position !== undefined) {
+      device.state.position = this.shadePositionForOpen(device, value);
+    }
     this.broadcastState(device.id);
     return true;
   }

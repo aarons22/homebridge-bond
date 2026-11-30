@@ -22,6 +22,7 @@ import {
   SIM_ON_OFF_FLAME_FIREPLACE_ID,
   SIM_LIGHT_ID,
   SIM_LIGHT_FAN_ID,
+  SIM_SOMFY_SHADE_ID,
   SIM_AWNING_SHADE_ID,
   SIM_POSITION_SHADE_ID,
   SIM_SET_BRIGHTNESS_ONLY_LIGHT_ID,
@@ -810,6 +811,45 @@ describe('Bond simulator', () => {
     const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
 
     expect(state.body).to.deep.include({ light: 1, up_light: 0, down_light: 1 });
+  });
+
+  describe('Somfy-style shade (#262)', () => {
+    const path = `/v2/devices/${SIM_SOMFY_SHADE_ID}`;
+
+    it('advertises discrete Open/Close plus Hold', async () => {
+      const shade = await request(port, 'GET', path, undefined, DEFAULT_TOKEN);
+      expect(shade.body.actions).to.deep.equal(['Open', 'Close', 'ToggleOpen', 'Hold', 'Preset']);
+    });
+
+    it('opens and closes with discrete actions', async () => {
+      await request(port, 'PUT', `${path}/actions/Open`, {}, DEFAULT_TOKEN);
+      await request(port, 'PUT', `${path}/actions/Open`, {}, DEFAULT_TOKEN);
+      expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ open: 1 });
+
+      await request(port, 'PUT', `${path}/actions/Close`, {}, DEFAULT_TOKEN);
+      expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ open: 0 });
+    });
+
+    it('reports open after Preset ("My")', async () => {
+      await request(port, 'PUT', `${path}/actions/Preset`, {}, DEFAULT_TOKEN);
+      expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ open: 1 });
+    });
+
+    it('reports open after Hold, as the Bond API describes', async () => {
+      const response = await request(port, 'PUT', `${path}/actions/Hold`, {}, DEFAULT_TOKEN);
+      const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
+
+      expect(response.statusCode).to.equal(200);
+      expect(state.body).to.deep.equal({ open: 1 });
+      expect(bpupPackets).to.deep.equal([
+        {
+          B: DEFAULT_BOND_ID,
+          t: `devices/${SIM_SOMFY_SHADE_ID}/state`,
+          m: 4,
+          b: { open: 1 },
+        },
+      ]);
+    });
   });
 
   it('rejects SetFlame on a fireplace that does not advertise it', async () => {
