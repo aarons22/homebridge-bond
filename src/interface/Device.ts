@@ -131,6 +131,22 @@ export namespace Device {
     return device.actions.some(r => fan.includes(r));
   }
 
+  export function MShasOpenClose(device: Device): boolean {
+    const required = [Action.Open, Action.Close];
+    return required.every(r => device.actions.includes(r));
+  }
+
+  // A shade can be opened/closed with ToggleOpen or with discrete Open + Close.
+  export function MScanOpenClose(device: Device): boolean {
+    return MShasToggle(device) || MShasOpenClose(device);
+  }
+
+  // Shades without SetPosition but with Preset show their preset ("My" on Somfy) as
+  // 50%, and any partial slider position sends Preset (#200, #262).
+  export function MSusesPresetPosition(device: Device): boolean {
+    return !MShasPosition(device) && MShasPreset(device);
+  }
+
   export function MShasPreset(device: Device): boolean {
     const required = [Action.Preset];
     return required.every(r => device.actions.includes(r));

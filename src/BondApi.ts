@@ -229,6 +229,14 @@ export class BondApi {
     return this.action(device, Action.ToggleOpen);
   }
 
+  public open(device: Device): Promise<void> {
+    return this.action(device, Action.Open);
+  }
+
+  public close(device: Device): Promise<void> {
+    return this.action(device, Action.Close);
+  }
+
   public preset(device: Device): Promise<void> {
     return this.action(device, Action.Preset);
   }

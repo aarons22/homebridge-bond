@@ -55,6 +55,8 @@ function deviceCapabilities(device) {
     brightnessButtons: device.actions.includes('StartIncreasingBrightness') && device.actions.includes('StartDecreasingBrightness') && device.actions.includes('Stop'),
     position: device.actions.includes('SetPosition'),
     preset: device.actions.includes('Preset'),
+    openClose: device.actions.includes('Open') && device.actions.includes('Close'),
+    hold: device.actions.includes('Hold'),
     flame: device.actions.includes('SetFlame'),
     flameButtons: device.actions.includes('IncreaseFlame') && device.actions.includes('DecreaseFlame'),
     onOff: device.actions.includes('TurnOn') && device.actions.includes('TurnOff'),
@@ -216,6 +218,13 @@ function renderShadeControls(device, capabilities) {
         <strong>${position}%</strong>
         <input data-action="position" data-device-id="${device.id}" type="range" min="0" max="100" value="${position}">
       </label>
+    ` : ''}
+    ${capabilities.openClose || capabilities.hold ? `
+      <div class="button-row">
+        ${capabilities.openClose ? renderActionButton(device, 'Close', 'Close', 'secondary-button') : ''}
+        ${capabilities.hold ? renderActionButton(device, 'Hold', 'Stop', 'secondary-button') : ''}
+        ${capabilities.openClose ? renderActionButton(device, 'Open', 'Open', 'secondary-button') : ''}
+      </div>
     ` : ''}
     ${capabilities.preset ? renderActionButton(device, 'Preset', 'Preset', 'secondary-button') : ''}
   `);
