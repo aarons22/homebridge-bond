@@ -6,16 +6,27 @@ import { Observer } from './Observer';
 
 // iOS 16+ only shows a service's Name for the accessory's primary service;
 // other services fall back to generic labels ("Switch", "Switch 2", ...)
-// unless ConfiguredName is set. Only fill it in when empty so a name the user
-// chose in the Home app (persisted in the accessory cache) is never overwritten.
-export function setDefaultConfiguredName(platform: BondPlatform, service: Service, name: string) {
+// unless ConfiguredName is set.
+//
+// Service names are prefixed with the accessory name (e.g. "Living Room Fan Up
+// Light") because removal code looks services up by that name, but the prefix is
+// redundant in the Home app, which shows these inside the accessory. So the
+// ConfiguredName drops it ("Up Light"). A service named exactly after the
+// accessory keeps the full name.
+//
+// Only set it when empty, or when it still holds the old unshortened default, so a
+// name the user chose in the Home app (persisted in the accessory cache) is kept.
+export function setDefaultConfiguredName(platform: BondPlatform, accessory: PlatformAccessory, service: Service, name: string) {
+  const prefix = `${accessory.displayName} `;
+  const shortName = name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name;
+
   const configuredName = platform.Characteristic.ConfiguredName;
   if (!service.testCharacteristic(configuredName)) {
     service.addOptionalCharacteristic(configuredName);
   }
   const characteristic = service.getCharacteristic(configuredName);
-  if (!characteristic.value) {
-    characteristic.updateValue(name);
+  if (!characteristic.value || characteristic.value === name) {
+    characteristic.updateValue(shortName);
   }
 }
 
@@ -87,7 +98,7 @@ export class LightbulbService {
     if (service === undefined) {
       service = accessory.addService(platform.Service.Lightbulb, name, subType);
     }
-    setDefaultConfiguredName(platform, service, name);
+    setDefaultConfiguredName(platform, accessory, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
 
@@ -183,7 +194,7 @@ export class SwitchService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
-    setDefaultConfiguredName(platform, service, name);
+    setDefaultConfiguredName(platform, accessory, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.subType = subType;
   }
@@ -209,7 +220,7 @@ export class ButtonService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
-    setDefaultConfiguredName(platform, service, name);
+    setDefaultConfiguredName(platform, accessory, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.on.setValue(false);
@@ -275,7 +286,7 @@ export class FlameService {
         service = accessory.addService(platform.Service.Switch, name, subType);
       }
     }
-    setDefaultConfiguredName(platform, service, name);
+    setDefaultConfiguredName(platform, accessory, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
   }
 

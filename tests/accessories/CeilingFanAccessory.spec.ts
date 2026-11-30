@@ -337,6 +337,40 @@ describe('CeilingFanAccessory', () => {
       sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, Device.LightField.Light, true);
     });
 
+    describe('HomeKit names', () => {
+      function configuredName(accessory: MockPlatformAccessory, type: unknown, subType?: string) {
+        const svc = subType ? accessory.getServiceById(type, subType) : accessory.getService(type);
+        return (svc!.getCharacteristic(CharacteristicTokens.ConfiguredName) as MockCharacteristic).value;
+      }
+
+      it('drops the accessory name from up/down light names', () => {
+        const { accessory } = buildFan(FAN_ACTIONS_WITH_UPDOWN, 3);
+        expect(configuredName(accessory, ServiceTokens.Lightbulb, 'UpLight')).to.equal('Up Light');
+        expect(configuredName(accessory, ServiceTokens.Lightbulb, 'DownLight')).to.equal('Down Light');
+      });
+
+      it('drops the accessory name from the fan light and speed buttons', () => {
+        const light = buildFan(FAN_ACTIONS_WITH_LIGHT, 3).accessory;
+        expect(configuredName(light, ServiceTokens.Lightbulb)).to.equal('Light');
+
+        const buttons = buildFan(FAN_ACTIONS_INC_DEC).accessory;
+        expect(configuredName(buttons, ServiceTokens.Switch, 'IncreaseSpeed')).to.equal('Increase Speed');
+      });
+
+      it('replaces the old unshortened default on a cached service', () => {
+        const device = DeviceFactory.createDevice({ type: DeviceType.CeilingFan, actions: FAN_ACTIONS_WITH_UPDOWN, maxSpeed: 3 });
+        const accessory = new MockPlatformAccessory(device, 'Living Room Fan');
+        const cached = accessory.addService(ServiceTokens.Lightbulb, 'Living Room Fan Up Light', 'UpLight');
+        cached.getCharacteristic(CharacteristicTokens.ConfiguredName).updateValue('Living Room Fan Up Light');
+        new CeilingFanAccessory(
+          createMockPlatform() as unknown as BondPlatform,
+          accessory as unknown as PlatformAccessory,
+          createMockBond() as unknown as Bond,
+        );
+        expect(cached.getCharacteristic(CharacteristicTokens.ConfiguredName).value).to.equal('Up Light');
+      });
+    });
+
     it('creates a light for a fan with only TurnLightOn/TurnLightOff (#209)', () => {
       const { accessory } = buildFan([...FAN_ACTIONS_BASIC, Action.TurnLightOn, Action.TurnLightOff], 3);
       expect(accessory.getService(ServiceTokens.Lightbulb)).to.not.be.undefined;
