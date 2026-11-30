@@ -13,8 +13,8 @@ This plugin currently supports the following devices and features:
 - Multiple Bonds
 - Supported Devices
   - Ceiling Fan
-    - Light on/off
-    - Up/Down light
+    - Light on/off. Uses explicit `TurnLightOn`/`TurnLightOff` when the Bond has them, so HomeKit stays correct even if Bond's tracked state drifts.
+    - Up/Down light (explicit on/off actions preferred the same way)
     - Fan Speeds 1-8 (dynamic based on bond configuration)
     - Light Dimming
   - Blinds

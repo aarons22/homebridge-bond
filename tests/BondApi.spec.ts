@@ -293,6 +293,21 @@ describe('BondApi', () => {
       await api.toggleFan(device, false);
     });
 
+    it('setLight sends TurnLightOn when the device has it', async () => {
+      const lightDevice = DeviceFactory.createDevice({
+        id: 'fan1',
+        actions: [Action.ToggleLight, Action.TurnLightOn, Action.TurnLightOff],
+      });
+      stubAction('TurnLightOn');
+      await api.setLight(lightDevice, 'light', true);
+    });
+
+    it('setLight falls back to ToggleLight', async () => {
+      const lightDevice = DeviceFactory.createDevice({ id: 'fan1', actions: [Action.ToggleLight] });
+      stubAction('ToggleLight');
+      await api.setLight(lightDevice, 'light', false);
+    });
+
     it('setPower sends TurnOn when value is true', async () => {
       stubAction('TurnOn');
       await api.setPower(device, true);

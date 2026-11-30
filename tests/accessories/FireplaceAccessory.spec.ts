@@ -10,7 +10,7 @@ import { PlatformAccessory } from 'homebridge';
 import { MockPlatformAccessory, MockCharacteristic, CharacteristicTokens, ServiceTokens } from '../helpers/hapStubs';
 import { createMockPlatform, createMockBond } from '../helpers/platformStubs';
 import { DeviceFactory } from '../factories/device';
-import { FlameService } from '../../src/Services';
+import { FlameService, ImplicitPowerOn } from '../../src/Services';
 
 function buildFireplace(actions: Action[], configOverrides?: Record<string, unknown>) {
   const device = DeviceFactory.createDevice({ type: DeviceType.Fireplace, actions });
@@ -219,12 +219,12 @@ describe('FireplaceAccessory', () => {
     });
 
     describe('toggle-only fireplace with flame', () => {
-      const originalSettle = FlameService.flameSettleMs;
+      const originalSettle = ImplicitPowerOn.settleMs;
       beforeEach(() => {
-        FlameService.flameSettleMs = 0;
+        ImplicitPowerOn.settleMs = 0;
       });
       afterEach(() => {
-        FlameService.flameSettleMs = originalSettle;
+        ImplicitPowerOn.settleMs = originalSettle;
       });
 
       function chars(accessory: MockPlatformAccessory) {

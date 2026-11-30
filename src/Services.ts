@@ -19,6 +19,30 @@ export function setDefaultConfiguredName(platform: BondPlatform, service: Servic
   }
 }
 
+// Some Bond actions (SetFlame, SetSpeed) turn the device on by themselves.
+// HomeKit often sends On together with the level (dragging a slider up from off),
+// and HAP runs both write handlers concurrently. Following the level write with a
+// separate "turn on" is redundant at best, and on devices whose "on" command is
+// really an RF toggle it switches the device straight back off. The power handler
+// calls wasJustTurnedOn() to skip its own command in that case.
+export class ImplicitPowerOn {
+  // How long to wait for a concurrent level write from the same HomeKit request,
+  // and how recent a level write must be to count.
+  static settleMs = 100
+  static windowMs = 1000
+
+  private lastWriteAt = 0
+
+  markLevelWrite() {
+    this.lastWriteAt = Date.now();
+  }
+
+  async wasJustTurnedOn(): Promise<boolean> {
+    await new Promise(resolve => setTimeout(resolve, ImplicitPowerOn.settleMs));
+    return Date.now() - this.lastWriteAt < ImplicitPowerOn.windowMs;
+  }
+}
+
 export class FanService {
   on: Characteristic
   rotationSpeed?: Characteristic
@@ -100,18 +124,15 @@ export class LightbulbService {
 
   private observeLight(platform: BondPlatform, bond: Bond, device: Device, accessory: PlatformAccessory) {
     Observer.set(this.on, async (value) => {
-      let promise: Promise<void>;
-
       const subtype = this.subType;
+      let field: Device.LightField = 'light';
       if (subtype === 'UpLight') {
-        promise = bond.api.toggleUpLight(device);
+        field = 'up_light';
       } else if (subtype === 'DownLight') {
-        promise = bond.api.toggleDownLight(device);
-      } else {
-        promise = bond.api.toggleLight(device);
+        field = 'down_light';
       }
 
-      await promise
+      await bond.api.setLight(device, field, value)
         .then(() => {
           platform.debug(accessory, `Set light power: ${value}`);
         })
@@ -215,16 +236,12 @@ export class WindowCoveringService {
 }
 
 export class FlameService {
-  // How long the power handler waits for a concurrent flame write from the same
-  // HomeKit request, and how recent a flame write must be to count as "turned on".
-  static flameSettleMs = 100
-  static flameWriteWindowMs = 1000
   // Flame level used to turn on when the last known level is 0 / unknown.
   static defaultFlame = 50
 
   on: Characteristic
   flame?: Characteristic
-  private lastFlameWriteAt = 0
+  private flameWrites = new ImplicitPowerOn()
 
   constructor(
     platform: BondPlatform,
@@ -312,7 +329,7 @@ export class FlameService {
         return;
       }
 
-      this.lastFlameWriteAt = Date.now();
+      this.flameWrites.markLevelWrite();
       await bond.api.setFlame(device, value)
         .then(() => {
           platform.debug(accessory, `Set flame brightness: ${value}`);
@@ -325,12 +342,8 @@ export class FlameService {
 
   // For toggle-only fireplaces, turn on with SetFlame instead of TogglePower.
   // SetFlame always powers the fireplace on, so it can't flip it back off.
-  // HomeKit often sends On + Brightness together (dragging the slider up from
-  // off); HAP runs those handlers concurrently, so wait briefly and skip if a
-  // flame write was just sent, since that already turned the fireplace on.
   private async turnOnWithFlame(bond: Bond, device: Device): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve, FlameService.flameSettleMs));
-    if (Date.now() - this.lastFlameWriteAt < FlameService.flameWriteWindowMs) {
+    if (await this.flameWrites.wasJustTurnedOn()) {
       return;
     }
 
