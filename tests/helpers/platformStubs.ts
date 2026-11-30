@@ -48,6 +48,7 @@ export function createMockBond(stateOverride?: Partial<BondState>) {
       increaseSpeed: sinon.stub().resolves(),
       decreaseSpeed: sinon.stub().resolves(),
       toggleLight: sinon.stub().resolves(),
+      setLight: sinon.stub().resolves(),
       toggleUpLight: sinon.stub().resolves(),
       toggleDownLight: sinon.stub().resolves(),
       startDimmer: sinon.stub().resolves(),

@@ -12,6 +12,7 @@ export const SIM_LIGHT_ID = '00000001';
 export const SIM_DIMMABLE_LIGHT_ID = '00000002';
 export const SIM_SET_BRIGHTNESS_ONLY_LIGHT_ID = '00000003';
 export const SIM_TURN_LIGHT_OFF_ONLY_LIGHT_ID = '00000004';
+export const SIM_ON_OFF_LIGHT_ID = '00000005';
 export const SIM_BASIC_FAN_ID = '00000101';
 export const SIM_DIRECTION_FAN_ID = '00000102';
 export const SIM_SPEED_BUTTON_FAN_ID = '00000103';
@@ -20,6 +21,8 @@ export const SIM_UP_DOWN_LIGHT_FAN_ID = '00000105';
 export const SIM_DIMMER_FAN_ID = '00000106';
 export const SIM_UP_DOWN_DIMMER_FAN_ID = '00000107';
 export const SIM_BRIGHTNESS_BUTTON_FAN_ID = '00000108';
+export const SIM_ON_OFF_LIGHT_FAN_ID = '00000109';
+export const SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID = '00000110';
 export const SIM_TOGGLE_SHADE_ID = '00000201';
 export const SIM_POSITION_SHADE_ID = '00000202';
 export const SIM_AWNING_SHADE_ID = '00000203';
@@ -167,6 +170,55 @@ export class BondSimulatorServer {
         },
         state: {
           light: 0,
+        },
+      },
+      {
+        // No ToggleLight: only discrete TurnLightOn/TurnLightOff.
+        id: SIM_ON_OFF_LIGHT_ID,
+        name: 'On/Off Light',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'LT',
+        actions: ['TurnLightOn', 'TurnLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: null,
+        },
+        state: {
+          light: 0,
+        },
+      },
+      {
+        id: SIM_ON_OFF_LIGHT_FAN_ID,
+        name: 'Fan With On/Off Light',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'CF',
+        actions: ['TurnOn', 'TurnOff', 'SetSpeed', 'ToggleLight', 'TurnLightOn', 'TurnLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: 3,
+        },
+        state: {
+          power: 0,
+          speed: 1,
+          light: 0,
+        },
+      },
+      {
+        id: SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID,
+        name: 'Fan With On/Off Up Down Lights',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'CF',
+        actions: ['TurnOn', 'TurnOff', 'SetSpeed', 'TurnUpLightOn', 'TurnUpLightOff', 'TurnDownLightOn', 'TurnDownLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: 3,
+        },
+        state: {
+          power: 0,
+          speed: 1,
+          light: 1,
+          up_light: 0,
+          down_light: 0,
         },
       },
       {
@@ -675,6 +727,18 @@ export class BondSimulatorServer {
       return this.setLight(deviceId, 0);
     }
 
+    if (actionName === 'TurnLightOn') {
+      return this.setLight(deviceId, 1);
+    }
+
+    if (actionName === 'TurnUpLightOn' || actionName === 'TurnUpLightOff') {
+      return this.setLightField(deviceId, 'up_light', actionName === 'TurnUpLightOn' ? 1 : 0);
+    }
+
+    if (actionName === 'TurnDownLightOn' || actionName === 'TurnDownLightOff') {
+      return this.setLightField(deviceId, 'down_light', actionName === 'TurnDownLightOn' ? 1 : 0);
+    }
+
     if (actionName === 'TurnOn') {
       return this.setFanPower(deviceId, 1);
     }
@@ -838,6 +902,20 @@ export class BondSimulatorServer {
 
     device.state.light = 1;
     device.state[field] = device.state[field] === 1 ? 0 : 1;
+    this.broadcastState(device.id);
+    return true;
+  }
+
+  private setLightField(deviceId: string, field: 'up_light' | 'down_light', value: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state[field] === undefined) {
+      return false;
+    }
+
+    if (value === 1) {
+      device.state.light = 1;
+    }
+    device.state[field] = value;
     this.broadcastState(device.id);
     return true;
   }

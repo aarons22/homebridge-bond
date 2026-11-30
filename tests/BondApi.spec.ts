@@ -3,6 +3,7 @@ import 'mocha';
 import nock from 'nock';
 import sinon from 'sinon';
 import { Action } from '../src/enum/Action';
+import { Device } from '../src/interface/Device';
 import { BondApi } from '../src/BondApi';
 import { BondPlatform } from '../src/platform';
 import { DeviceType } from '../src/enum/DeviceType';
@@ -291,6 +292,21 @@ describe('BondApi', () => {
     it('toggleFan sends TurnOff when value is false', async () => {
       stubAction('TurnOff');
       await api.toggleFan(device, false);
+    });
+
+    it('setLight sends TurnLightOn when the device has it', async () => {
+      const lightDevice = DeviceFactory.createDevice({
+        id: 'fan1',
+        actions: [Action.ToggleLight, Action.TurnLightOn, Action.TurnLightOff],
+      });
+      stubAction('TurnLightOn');
+      await api.setLight(lightDevice, Device.LightField.Light, true);
+    });
+
+    it('setLight falls back to ToggleLight', async () => {
+      const lightDevice = DeviceFactory.createDevice({ id: 'fan1', actions: [Action.ToggleLight] });
+      stubAction('ToggleLight');
+      await api.setLight(lightDevice, Device.LightField.Light, false);
     });
 
     it('setPower sends TurnOn when value is true', async () => {

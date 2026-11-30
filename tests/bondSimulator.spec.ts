@@ -16,6 +16,9 @@ import {
   SIM_FLAME_BUTTON_FIREPLACE_ID,
   SIM_FLAME_FIREPLACE_ID,
   SIM_GENERIC_ID,
+  SIM_ON_OFF_LIGHT_FAN_ID,
+  SIM_ON_OFF_LIGHT_ID,
+  SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID,
   SIM_ON_OFF_FLAME_FIREPLACE_ID,
   SIM_LIGHT_ID,
   SIM_LIGHT_FAN_ID,
@@ -775,6 +778,38 @@ describe('Bond simulator', () => {
     expect(response.statusCode).to.equal(200);
     expect(state.body).to.deep.equal({ power: 0, flame: 50 });
     expect(bpupPackets).to.deep.equal([]);
+  });
+
+  it('turns a light on and off with TurnLightOn/TurnLightOff', async () => {
+    const path = `/v2/devices/${SIM_ON_OFF_LIGHT_ID}`;
+    const on = await request(port, 'PUT', `${path}/actions/TurnLightOn`, {}, DEFAULT_TOKEN);
+    // Repeating TurnLightOn never inverts state, unlike ToggleLight.
+    await request(port, 'PUT', `${path}/actions/TurnLightOn`, {}, DEFAULT_TOKEN);
+    expect(on.statusCode).to.equal(200);
+    expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ light: 1 });
+
+    await request(port, 'PUT', `${path}/actions/TurnLightOff`, {}, DEFAULT_TOKEN);
+    expect((await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN)).body).to.deep.equal({ light: 0 });
+  });
+
+  it('rejects ToggleLight on a light that only advertises TurnLightOn/TurnLightOff', async () => {
+    const response = await request(port, 'PUT', `/v2/devices/${SIM_ON_OFF_LIGHT_ID}/actions/ToggleLight`, {}, DEFAULT_TOKEN);
+    expect(response.statusCode).to.equal(404);
+  });
+
+  it('advertises both toggle and explicit light actions on the on/off light fan', async () => {
+    const fan = await request(port, 'GET', `/v2/devices/${SIM_ON_OFF_LIGHT_FAN_ID}`, undefined, DEFAULT_TOKEN);
+    expect(fan.body.actions).to.include.members(['ToggleLight', 'TurnLightOn', 'TurnLightOff']);
+  });
+
+  it('turns up and down lights on and off independently', async () => {
+    const path = `/v2/devices/${SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID}`;
+    await request(port, 'PUT', `${path}/actions/TurnUpLightOn`, {}, DEFAULT_TOKEN);
+    await request(port, 'PUT', `${path}/actions/TurnDownLightOn`, {}, DEFAULT_TOKEN);
+    await request(port, 'PUT', `${path}/actions/TurnUpLightOff`, {}, DEFAULT_TOKEN);
+    const state = await request(port, 'GET', `${path}/state`, undefined, DEFAULT_TOKEN);
+
+    expect(state.body).to.deep.include({ light: 1, up_light: 0, down_light: 1 });
   });
 
   it('rejects SetFlame on a fireplace that does not advertise it', async () => {
