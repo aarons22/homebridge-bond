@@ -33,7 +33,7 @@
     "url": "http://github.com/aarons22/homebridge-bond/issues"
   },
   "engines": {
-    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24 || ^26",
+    "node": "^20.19.0 || ^22 || ^24 || ^26",
     "homebridge": "^1.6.0 || ^2.0.0-beta.0"
   },
   "devDependencies": {
@@ -48,7 +48,7 @@
     "chai": "^4.2.0",
     "eslint": "^7.22.0",
     "homebridge": "^2.0.0-beta.68",
-    "mocha": "^11.7.6",
+    "mocha": "^12.0.3",
     "nock": "^14.0.15",
     "nodemon": "^3.1.7",
     "nyc": "^15.1.0",
@@ -72,10 +72,7 @@
     "minimatch@4.0.0 - 4.2.4": "^4.2.5",
     "js-yaml@<3.14.2": "^3.14.2",
     "js-yaml@4.0.0 - 4.1.0": "^4.1.1",
-    "minimatch@7.0.0 - 11.0.0": "^11.0.1",
-    "mocha": {
-      "glob": "^15.0.0"
-    }
+    "minimatch@7.0.0 - 11.0.0": "^11.0.1"
   },
   "homepage": "https://github.com/aarons22/homebridge-bond#readme",
   "author": "Aaron Sapp"
