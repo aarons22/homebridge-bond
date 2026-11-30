@@ -115,7 +115,7 @@ Defined in `config.schema.json`. Key points:
 - Run `npm run coverage` for coverage report
 
 ## Version Compatibility
-- Node.js: ^18.20.4 || ^20.15.1 || ^22
+- Node.js: ^18.20.4 || ^20.15.1 || ^22 || ^24 || ^26
 - Homebridge: ^1.6.0 || ^2.0.0-beta.0
 - TypeScript: ES2019 target, strict mode enabled
 - Uses axios 1.6.0+ (check for breaking changes if upgrading)

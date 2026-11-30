@@ -29,7 +29,7 @@
     "url": "http://github.com/aarons22/homebridge-bond/issues"
   },
   "engines": {
-    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24",
+    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24 || ^26",
     "homebridge": "^1.6.0 || ^2.0.0-beta.0"
   },
   "devDependencies": {
@@ -54,7 +54,7 @@
     "typescript": "^5.7.2"
   },
   "dependencies": {
-    "axios": "1.16.1",
+    "axios": "1.21.1",
     "axios-retry": "4.5.0",
     "biguint-format": "^1.0.2",
     "flake-idgen": "^1.4.0"
