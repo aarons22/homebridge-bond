@@ -30,8 +30,8 @@ export class FireplaceAccessory implements BondAccessory {
 
     // Fireplaces without a settable flame level can still step the flame up/down.
     if (!Device.FPhasFlame(device) && Device.FPcanIncreaseDecreaseFlame(device)) {
-      this.increaseFlameService = new ButtonService(platform, accessory, `${accessory.displayName} Flame Up`, 'IncreaseFlame');
-      this.decreaseFlameService = new ButtonService(platform, accessory, `${accessory.displayName} Flame Down`, 'DecreaseFlame');
+      this.increaseFlameService = new ButtonService(platform, accessory, 'Flame Up', 'IncreaseFlame');
+      this.decreaseFlameService = new ButtonService(platform, accessory, 'Flame Down', 'DecreaseFlame');
     } else {
       this.removeServiceById('IncreaseFlame');
       this.removeServiceById('DecreaseFlame');
@@ -66,7 +66,7 @@ export class FireplaceAccessory implements BondAccessory {
       return;
     }
 
-    Observer.set(service.on, async (_) => {
+    Observer.set(service.on, async () => {
       await send()
         .then(() => {
           this.platform.debug(this.accessory, `${verb} flame`);

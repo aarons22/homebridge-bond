@@ -4,6 +4,21 @@ import { Device } from './interface/Device';
 import { Characteristic, PlatformAccessory, Service } from 'homebridge';
 import { Observer } from './Observer';
 
+// iOS 16+ only shows a service's Name for the accessory's primary service;
+// other services fall back to generic labels ("Switch", "Switch 2", ...)
+// unless ConfiguredName is set. Only fill it in when empty so a name the user
+// chose in the Home app (persisted in the accessory cache) is never overwritten.
+export function setDefaultConfiguredName(platform: BondPlatform, service: Service, name: string) {
+  const configuredName = platform.Characteristic.ConfiguredName;
+  if (!service.testCharacteristic(configuredName)) {
+    service.addOptionalCharacteristic(configuredName);
+  }
+  const characteristic = service.getCharacteristic(configuredName);
+  if (!characteristic.value) {
+    characteristic.updateValue(name);
+  }
+}
+
 export class FanService {
   on: Characteristic
   rotationSpeed?: Characteristic
@@ -48,6 +63,7 @@ export class LightbulbService {
     if (service === undefined) {
       service = accessory.addService(platform.Service.Lightbulb, name, subType);
     }
+    setDefaultConfiguredName(platform, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
 
@@ -146,6 +162,7 @@ export class SwitchService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
+    setDefaultConfiguredName(platform, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.subType = subType;
   }
@@ -171,6 +188,7 @@ export class ButtonService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
+    setDefaultConfiguredName(platform, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.on.setValue(false);
@@ -240,6 +258,7 @@ export class FlameService {
         service = accessory.addService(platform.Service.Switch, name, subType);
       }
     }
+    setDefaultConfiguredName(platform, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
   }
 

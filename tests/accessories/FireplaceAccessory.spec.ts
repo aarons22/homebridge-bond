@@ -65,6 +65,31 @@ describe('FireplaceAccessory', () => {
       expect(accessory.getServiceById(ServiceTokens.Switch, 'DecreaseFlame')).to.not.be.undefined;
     });
 
+    it('gives each switch a ConfiguredName so HomeKit does not show "Switch 2"', () => {
+      const { accessory } = buildFireplace([Action.TurnOn, Action.TurnOff, Action.IncreaseFlame, Action.DecreaseFlame]);
+      const name = (subType: string) => (accessory.getServiceById(ServiceTokens.Switch, subType)!
+        .getCharacteristic(CharacteristicTokens.ConfiguredName) as MockCharacteristic).value;
+      expect(name('Flame')).to.equal(accessory.displayName);
+      expect(name('IncreaseFlame')).to.equal('Flame Up');
+      expect(name('DecreaseFlame')).to.equal('Flame Down');
+    });
+
+    it('keeps a ConfiguredName the user already set in the Home app', () => {
+      const device = DeviceFactory.createDevice({
+        type: DeviceType.Fireplace,
+        actions: [Action.TogglePower, Action.IncreaseFlame, Action.DecreaseFlame],
+      });
+      const accessory = new MockPlatformAccessory(device);
+      const cached = accessory.addService(ServiceTokens.Switch, 'Flame Up', 'IncreaseFlame');
+      cached.getCharacteristic(CharacteristicTokens.ConfiguredName).updateValue('Bigger Fire');
+      new FireplaceAccessory(
+        createMockPlatform() as unknown as BondPlatform,
+        accessory as unknown as PlatformAccessory,
+        createMockBond() as unknown as Bond,
+      );
+      expect(cached.getCharacteristic(CharacteristicTokens.ConfiguredName).value).to.equal('Bigger Fire');
+    });
+
     it('does NOT create Flame Up/Down buttons when SetFlame is available', () => {
       const { accessory } = buildFireplace([Action.TogglePower, Action.SetFlame, Action.IncreaseFlame, Action.DecreaseFlame]);
       expect(accessory.getServiceById(ServiceTokens.Switch, 'IncreaseFlame')).to.be.undefined;
