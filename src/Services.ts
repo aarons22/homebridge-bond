@@ -125,11 +125,11 @@ export class LightbulbService {
   private observeLight(platform: BondPlatform, bond: Bond, device: Device, accessory: PlatformAccessory) {
     Observer.set(this.on, async (value) => {
       const subtype = this.subType;
-      let field: Device.LightField = 'light';
+      let field = Device.LightField.Light;
       if (subtype === 'UpLight') {
-        field = 'up_light';
+        field = Device.LightField.UpLight;
       } else if (subtype === 'DownLight') {
-        field = 'down_light';
+        field = Device.LightField.DownLight;
       }
 
       await bond.api.setLight(device, field, value)

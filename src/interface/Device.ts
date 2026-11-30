@@ -45,12 +45,17 @@ export namespace Device {
     return required.every(r => device.actions.includes(r));
   }
 
-  export type LightField = 'light' | 'up_light' | 'down_light';
+  // Values match the light fields in Bond's device state.
+  export enum LightField {
+    Light = 'light',
+    UpLight = 'up_light',
+    DownLight = 'down_light',
+  }
 
   const lightActions: Record<LightField, { on: Action; off: Action; toggle: Action }> = {
-    light: { on: Action.TurnLightOn, off: Action.TurnLightOff, toggle: Action.ToggleLight },
-    up_light: { on: Action.TurnUpLightOn, off: Action.TurnUpLightOff, toggle: Action.ToggleUpLight },
-    down_light: { on: Action.TurnDownLightOn, off: Action.TurnDownLightOff, toggle: Action.ToggleDownLight },
+    [LightField.Light]: { on: Action.TurnLightOn, off: Action.TurnLightOff, toggle: Action.ToggleLight },
+    [LightField.UpLight]: { on: Action.TurnUpLightOn, off: Action.TurnUpLightOff, toggle: Action.ToggleUpLight },
+    [LightField.DownLight]: { on: Action.TurnDownLightOn, off: Action.TurnDownLightOff, toggle: Action.ToggleDownLight },
   };
 
   // A light can be controlled with its toggle action or with both explicit on/off actions.
@@ -68,11 +73,11 @@ export namespace Device {
   }
 
   export function CFhasLightbulb(device: Device): boolean {
-    return canControlLight(device, 'light');
+    return canControlLight(device, LightField.Light);
   }
 
   export function CFhasUpDownLight(device: Device): boolean {
-    return canControlLight(device, 'up_light') && canControlLight(device, 'down_light');
+    return canControlLight(device, LightField.UpLight) && canControlLight(device, LightField.DownLight);
   }
 
   export function canSetSpeed(device: Device): boolean {
@@ -132,7 +137,7 @@ export namespace Device {
   }
 
   export function LThasLightbulb(device: Device): boolean {
-    return canControlLight(device, 'light');
+    return canControlLight(device, LightField.Light);
   }
 
   export function LThasBrightness(device: Device): boolean {

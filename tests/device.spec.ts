@@ -163,36 +163,36 @@ describe('GXhasToggle', () => {
 describe('canControlLight', () => {
   it('accepts a toggle action', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight] });
-    expect(Device.canControlLight(device, 'light')).equal(true);
+    expect(Device.canControlLight(device, Device.LightField.Light)).equal(true);
   });
 
   it('accepts explicit on and off actions', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.TurnUpLightOn, Action.TurnUpLightOff] });
-    expect(Device.canControlLight(device, 'up_light')).equal(true);
+    expect(Device.canControlLight(device, Device.LightField.UpLight)).equal(true);
   });
 
   it('rejects only one explicit action without a toggle', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.TurnLightOff] });
-    expect(Device.canControlLight(device, 'light')).equal(false);
+    expect(Device.canControlLight(device, Device.LightField.Light)).equal(false);
   });
 });
 
 describe('lightPowerAction', () => {
   it('prefers TurnLightOn / TurnLightOff', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight, Action.TurnLightOn, Action.TurnLightOff] });
-    expect(Device.lightPowerAction(device, 'light', true)).equal(Action.TurnLightOn);
-    expect(Device.lightPowerAction(device, 'light', false)).equal(Action.TurnLightOff);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, true)).equal(Action.TurnLightOn);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, false)).equal(Action.TurnLightOff);
   });
 
   it('uses the explicit action for one direction and the toggle for the other', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight, Action.TurnLightOff] });
-    expect(Device.lightPowerAction(device, 'light', true)).equal(Action.ToggleLight);
-    expect(Device.lightPowerAction(device, 'light', false)).equal(Action.TurnLightOff);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, true)).equal(Action.ToggleLight);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, false)).equal(Action.TurnLightOff);
   });
 
   it('maps down light actions', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.TurnDownLightOn, Action.TurnDownLightOff] });
-    expect(Device.lightPowerAction(device, 'down_light', true)).equal(Action.TurnDownLightOn);
+    expect(Device.lightPowerAction(device, Device.LightField.DownLight, true)).equal(Action.TurnDownLightOn);
   });
 });
 

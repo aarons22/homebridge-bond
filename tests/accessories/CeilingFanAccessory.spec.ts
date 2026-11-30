@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import 'mocha';
 import sinon from 'sinon';
 import { Action } from '../../src/enum/Action';
+import { Device } from '../../src/interface/Device';
 import { Bond } from '../../src/interface/Bond';
 import { BondPlatform } from '../../src/platform';
 import { CeilingFanAccessory } from '../../src/accessories/CeilingFanAccessory';
@@ -333,7 +334,7 @@ describe('CeilingFanAccessory', () => {
       const on = lightSvc!.getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
       on.value = false;
       await on.simulateSet(true);
-      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, 'light', true);
+      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, Device.LightField.Light, true);
     });
 
     it('creates a light for a fan with only TurnLightOn/TurnLightOff (#209)', () => {
@@ -349,7 +350,7 @@ describe('CeilingFanAccessory', () => {
         .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
       on.value = false;
       await on.simulateSet(true);
-      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, 'up_light', true);
+      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, Device.LightField.UpLight, true);
     });
 
     describe('turning on with a speed (#255)', () => {

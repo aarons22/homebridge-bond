@@ -306,11 +306,11 @@ export class CeilingFanAccessory implements BondAccessory  {
 
       const subtype = service.subType;
       if(subtype === 'UpLight' || subtype === 'ToggleUpLight') {
-        promise = bond.api.toggleState(device, 'up_light');
+        promise = bond.api.toggleState(device, Device.LightField.UpLight);
       } else if(subtype === 'DownLight' || subtype === 'ToggleDownLight') {
-        promise = bond.api.toggleState(device, 'down_light');
+        promise = bond.api.toggleState(device, Device.LightField.DownLight);
       } else {
-        promise = bond.api.toggleState(device, 'light');
+        promise = bond.api.toggleState(device, Device.LightField.Light);
       }
       
       await promise

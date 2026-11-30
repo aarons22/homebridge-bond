@@ -50,7 +50,7 @@ export class LightAccessory implements BondAccessory {
     }
 
     Observer.set(this.toggleLightService.on, async (_) => {
-      await bond.api.toggleState(device, 'light')
+      await bond.api.toggleState(device, Device.LightField.Light)
         .then(() => {
           this.platform.debug(this.accessory, `${device.name} light state toggled`);
         })

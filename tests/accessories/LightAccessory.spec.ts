@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import 'mocha';
 import sinon from 'sinon';
 import { Action } from '../../src/enum/Action';
+import { Device } from '../../src/interface/Device';
 import { Bond } from '../../src/interface/Bond';
 import { BondPlatform } from '../../src/platform';
 import { DeviceType } from '../../src/enum/DeviceType';
@@ -119,7 +120,7 @@ describe('LightAccessory', () => {
       on.value = false;
       await on.simulateSet(true);
 
-      sinon.assert.calledOnceWithExactly(bond.api.setLight as sinon.SinonStub, device, 'light', true);
+      sinon.assert.calledOnceWithExactly(bond.api.setLight as sinon.SinonStub, device, Device.LightField.Light, true);
     });
 
     it('observes a light that only has TurnLightOn/TurnLightOff (#209)', async () => {
@@ -128,7 +129,7 @@ describe('LightAccessory', () => {
       const on = lightSvc(accessory)!.getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
       on.value = true;
       await on.simulateSet(false);
-      sinon.assert.calledOnceWithMatch(bond.api.setLight as sinon.SinonStub, sinon.match.any, 'light', false);
+      sinon.assert.calledOnceWithMatch(bond.api.setLight as sinon.SinonStub, sinon.match.any, Device.LightField.Light, false);
     });
 
     it('calls setBrightness with value when brightness changes', async () => {
