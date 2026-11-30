@@ -74,7 +74,8 @@
     "js-yaml@4.0.0 - 4.1.0": "^4.1.1",
     "minimatch@7.0.0 - 11.0.0": "^11.0.1",
     "mocha": {
-      "glob": "^15.0.0"
+      "glob": "^15.0.0",
+      "diff": "^9.0.0"
     }
   },
   "homepage": "https://github.com/aarons22/homebridge-bond#readme",
