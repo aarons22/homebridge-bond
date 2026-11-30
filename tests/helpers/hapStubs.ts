@@ -24,6 +24,7 @@ export const CharacteristicTokens = {
   SerialNumber: Symbol('SerialNumber'),
   Model: Symbol('Model'),
   HardwareRevision: Symbol('HardwareRevision'),
+  ConfiguredName: Symbol('ConfiguredName'),
 };
 
 type OnSetHandler = (value: CharacteristicValue) => Promise<void>;
@@ -84,6 +85,14 @@ export class MockService {
       this.characteristics.set(token, new MockCharacteristic());
     }
     return this.characteristics.get(token)!;
+  }
+
+  testCharacteristic(token: unknown): boolean {
+    return this.characteristics.has(token);
+  }
+
+  addOptionalCharacteristic(token: unknown): void {
+    this.getCharacteristic(token);
   }
 
   removeCharacteristic(_c: MockCharacteristic): void {

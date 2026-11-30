@@ -182,6 +182,40 @@ describe('FPhasFlame', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.TogglePower] });
     expect(Device.FPhasFlame(device)).equal(false);
   });
+
+  it('has flame with TurnOn/TurnOff instead of TogglePower', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.SetFlame, Action.TurnOn, Action.TurnOff] });
+    expect(Device.FPhasFlame(device)).equal(true);
+  });
+});
+
+describe('FPhasPower', () => {
+  it('has TogglePower', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TogglePower] });
+    expect(Device.FPhasPower(device)).equal(true);
+  });
+
+  it('has TurnOn and TurnOff', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnOn, Action.TurnOff] });
+    expect(Device.FPhasPower(device)).equal(true);
+  });
+
+  it('does not have power with only TurnOn', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnOn] });
+    expect(Device.FPhasPower(device)).equal(false);
+  });
+});
+
+describe('FPcanIncreaseDecreaseFlame', () => {
+  it('has IncreaseFlame and DecreaseFlame', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.IncreaseFlame, Action.DecreaseFlame] });
+    expect(Device.FPcanIncreaseDecreaseFlame(device)).equal(true);
+  });
+
+  it('does not have both', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.IncreaseFlame] });
+    expect(Device.FPcanIncreaseDecreaseFlame(device)).equal(false);
+  });
 });
 
 describe('MShasToggle', () => {

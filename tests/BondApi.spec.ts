@@ -293,6 +293,26 @@ describe('BondApi', () => {
       await api.toggleFan(device, false);
     });
 
+    it('setPower sends TurnOn when value is true', async () => {
+      stubAction('TurnOn');
+      await api.setPower(device, true);
+    });
+
+    it('setPower sends TurnOff when value is false', async () => {
+      stubAction('TurnOff');
+      await api.setPower(device, false);
+    });
+
+    it('increaseFlame sends IncreaseFlame with argument 1', async () => {
+      stubAction('IncreaseFlame', { argument: 1 });
+      await api.increaseFlame(device);
+    });
+
+    it('decreaseFlame sends DecreaseFlame with argument 1', async () => {
+      stubAction('DecreaseFlame', { argument: 1 });
+      await api.decreaseFlame(device);
+    });
+
     it('setFanSpeed sends SetSpeed with argument', async () => {
       stubAction('SetSpeed', { argument: 3 });
       await api.setFanSpeed(device, 3);

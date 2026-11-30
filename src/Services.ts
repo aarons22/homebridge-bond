@@ -4,6 +4,21 @@ import { Device } from './interface/Device';
 import { Characteristic, PlatformAccessory, Service } from 'homebridge';
 import { Observer } from './Observer';
 
+// iOS 16+ only shows a service's Name for the accessory's primary service;
+// other services fall back to generic labels ("Switch", "Switch 2", ...)
+// unless ConfiguredName is set. Only fill it in when empty so a name the user
+// chose in the Home app (persisted in the accessory cache) is never overwritten.
+export function setDefaultConfiguredName(platform: BondPlatform, service: Service, name: string) {
+  const configuredName = platform.Characteristic.ConfiguredName;
+  if (!service.testCharacteristic(configuredName)) {
+    service.addOptionalCharacteristic(configuredName);
+  }
+  const characteristic = service.getCharacteristic(configuredName);
+  if (!characteristic.value) {
+    characteristic.updateValue(name);
+  }
+}
+
 export class FanService {
   on: Characteristic
   rotationSpeed?: Characteristic
@@ -48,6 +63,7 @@ export class LightbulbService {
     if (service === undefined) {
       service = accessory.addService(platform.Service.Lightbulb, name, subType);
     }
+    setDefaultConfiguredName(platform, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
 
@@ -146,6 +162,7 @@ export class SwitchService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
+    setDefaultConfiguredName(platform, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.subType = subType;
   }
@@ -171,6 +188,7 @@ export class ButtonService {
     if (service.subtype === undefined) {
       service.subtype = subType;
     }
+    setDefaultConfiguredName(platform, service, name);
 
     this.on = service.getCharacteristic(platform.Characteristic.On);
     this.on.setValue(false);
@@ -197,8 +215,16 @@ export class WindowCoveringService {
 }
 
 export class FlameService {
+  // How long the power handler waits for a concurrent flame write from the same
+  // HomeKit request, and how recent a flame write must be to count as "turned on".
+  static flameSettleMs = 100
+  static flameWriteWindowMs = 1000
+  // Flame level used to turn on when the last known level is 0 / unknown.
+  static defaultFlame = 50
+
   on: Characteristic
   flame?: Characteristic
+  private lastFlameWriteAt = 0
 
   constructor(
     platform: BondPlatform,
@@ -232,6 +258,7 @@ export class FlameService {
         service = accessory.addService(platform.Service.Switch, name, subType);
       }
     }
+    setDefaultConfiguredName(platform, service, name);
     this.on = service.getCharacteristic(platform.Characteristic.On);
   }
 
@@ -252,7 +279,18 @@ export class FlameService {
 
   private observePower(platform: BondPlatform, bond: Bond, device: Device, accessory: PlatformAccessory) {
     Observer.set(this.on, async (value) => {
-      await bond.api.togglePower(device)
+      // Prefer explicit TurnOn/TurnOff. TogglePower flips whatever the fireplace is
+      // actually doing, so it inverts the controls once Bond's state drifts.
+      let promise: Promise<void>;
+      if (Device.hasOffOn(device)) {
+        promise = bond.api.setPower(device, value);
+      } else if (value === true && this.flame) {
+        promise = this.turnOnWithFlame(bond, device);
+      } else {
+        promise = bond.api.togglePower(device);
+      }
+
+      await promise
         .then(() => {
           platform.debug(accessory, `Set flame power: ${value}`);
         })
@@ -274,6 +312,7 @@ export class FlameService {
         return;
       }
 
+      this.lastFlameWriteAt = Date.now();
       await bond.api.setFlame(device, value)
         .then(() => {
           platform.debug(accessory, `Set flame brightness: ${value}`);
@@ -282,5 +321,21 @@ export class FlameService {
           platform.error(accessory, `Error setting flame brightness: ${error}`);
         });
     });
+  }
+
+  // For toggle-only fireplaces, turn on with SetFlame instead of TogglePower.
+  // SetFlame always powers the fireplace on, so it can't flip it back off.
+  // HomeKit often sends On + Brightness together (dragging the slider up from
+  // off); HAP runs those handlers concurrently, so wait briefly and skip if a
+  // flame write was just sent, since that already turned the fireplace on.
+  private async turnOnWithFlame(bond: Bond, device: Device): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, FlameService.flameSettleMs));
+    if (Date.now() - this.lastFlameWriteAt < FlameService.flameWriteWindowMs) {
+      return;
+    }
+
+    const lastFlame = Number(this.flame?.value ?? 0);
+    const flame = lastFlame > 0 ? lastFlame : FlameService.defaultFlame;
+    await bond.api.setFlame(device, flame);
   }
 }

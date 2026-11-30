@@ -25,6 +25,8 @@ export const SIM_POSITION_SHADE_ID = '00000202';
 export const SIM_AWNING_SHADE_ID = '00000203';
 export const SIM_BASIC_FIREPLACE_ID = '00000301';
 export const SIM_FLAME_FIREPLACE_ID = '00000302';
+export const SIM_ON_OFF_FLAME_FIREPLACE_ID = '00000303';
+export const SIM_FLAME_BUTTON_FIREPLACE_ID = '00000304';
 export const SIM_GENERIC_ID = '00000401';
 
 type JsonObject = Record<string, unknown>;
@@ -384,6 +386,36 @@ export class BondSimulatorServer {
         },
       },
       {
+        // No TogglePower: power is only controllable with discrete TurnOn/TurnOff.
+        id: SIM_ON_OFF_FLAME_FIREPLACE_ID,
+        name: 'On/Off Flame Fireplace',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'FP',
+        actions: ['TurnOn', 'TurnOff', 'SetFlame'],
+        properties: {
+          trust_state: true,
+        },
+        state: {
+          power: 0,
+          flame: 50,
+        },
+      },
+      {
+        // No SetFlame: flame can only be stepped with IncreaseFlame/DecreaseFlame.
+        id: SIM_FLAME_BUTTON_FIREPLACE_ID,
+        name: 'Flame Button Fireplace',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'FP',
+        actions: ['TogglePower', 'TurnOn', 'TurnOff', 'IncreaseFlame', 'DecreaseFlame'],
+        properties: {
+          trust_state: true,
+        },
+        state: {
+          power: 0,
+          flame: 50,
+        },
+      },
+      {
         id: SIM_GENERIC_ID,
         name: 'Generic Toggle',
         location: DEFAULT_DEVICE_LOCATION,
@@ -695,6 +727,14 @@ export class BondSimulatorServer {
       return this.setFlame(deviceId, body.argument);
     }
 
+    if (actionName === 'IncreaseFlame') {
+      return this.stepFlame(deviceId, this.flameStepArgument(body));
+    }
+
+    if (actionName === 'DecreaseFlame') {
+      return this.stepFlame(deviceId, -this.flameStepArgument(body));
+    }
+
     if (this.isHoldAction(actionName)) {
       return this.setHoldAction(deviceId, actionName);
     }
@@ -868,6 +908,28 @@ export class BondSimulatorServer {
 
     device.state.flame = this.normalizePercent(value);
     device.state.power = device.state.flame > 0 ? 1 : 0;
+    this.broadcastState(device.id);
+    return true;
+  }
+
+  private flameStepArgument(body: JsonObject) {
+    return typeof body.argument === 'number' && body.argument > 0 ? body.argument : 1;
+  }
+
+  // Mirrors the Bond API: IncreaseFlame implicitly turns the fireplace on;
+  // DecreaseFlame never goes below 1 and is ignored while the fireplace is off.
+  private stepFlame(deviceId: string, delta: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state.flame === undefined || device.state.power === undefined) {
+      return false;
+    }
+
+    if (delta < 0 && device.state.power === 0) {
+      return true;
+    }
+
+    device.state.flame = Math.max(1, this.normalizePercent(device.state.flame + delta));
+    device.state.power = 1;
     this.broadcastState(device.id);
     return true;
   }
