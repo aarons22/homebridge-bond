@@ -26,6 +26,18 @@ async function request(path, options) {
   return response.json();
 }
 
+// kind is 'Light', 'UpLight' or 'DownLight', matching Bond's action names.
+function canControlLight(device, kind) {
+  return device.actions.includes(`Toggle${kind}`)
+    || (device.actions.includes(`Turn${kind}On`) && device.actions.includes(`Turn${kind}Off`));
+}
+
+// Prefer the explicit on/off action, like the plugin does; fall back to the toggle.
+function lightPowerAction(device, kind, isOn) {
+  const explicit = isOn ? `Turn${kind}Off` : `Turn${kind}On`;
+  return device.actions.includes(explicit) ? explicit : `Toggle${kind}`;
+}
+
 function deviceCapabilities(device) {
   return {
     fan: device.type === 'CF',
@@ -35,15 +47,19 @@ function deviceCapabilities(device) {
     speed: device.actions.includes('SetSpeed'),
     speedButtons: device.actions.includes('IncreaseSpeed') && device.actions.includes('DecreaseSpeed'),
     direction: device.actions.includes('ToggleDirection'),
-    light: device.actions.includes('ToggleLight'),
-    upDownLight: device.actions.includes('ToggleUpLight') && device.actions.includes('ToggleDownLight'),
+    light: canControlLight(device, 'Light'),
+    upDownLight: canControlLight(device, 'UpLight') && canControlLight(device, 'DownLight'),
     setBrightness: device.actions.includes('SetBrightness'),
     dimmer: device.actions.includes('StartDimmer') && device.actions.includes('Stop'),
     upDownDimmer: device.actions.includes('StartUpLightDimmer') && device.actions.includes('StartDownLightDimmer') && device.actions.includes('Stop'),
     brightnessButtons: device.actions.includes('StartIncreasingBrightness') && device.actions.includes('StartDecreasingBrightness') && device.actions.includes('Stop'),
     position: device.actions.includes('SetPosition'),
     preset: device.actions.includes('Preset'),
+    openClose: device.actions.includes('Open') && device.actions.includes('Close'),
+    hold: device.actions.includes('Hold'),
     flame: device.actions.includes('SetFlame'),
+    flameButtons: device.actions.includes('IncreaseFlame') && device.actions.includes('DecreaseFlame'),
+    onOff: device.actions.includes('TurnOn') && device.actions.includes('TurnOff'),
     togglePower: device.actions.includes('TogglePower'),
   };
 }
@@ -111,7 +127,7 @@ function renderSingleLightSection(device, capabilities, title = 'Light') {
   }
 
   const controls = `
-    ${renderToggleControl(device, 'ToggleLight', 'Light', lightOn)}
+    ${renderToggleControl(device, lightPowerAction(device, 'Light', lightOn), 'Light', lightOn)}
     ${capabilities.setBrightness ? renderBrightnessSlider(device) : ''}
     ${capabilities.dimmer ? `
       <div class="button-row">
@@ -137,7 +153,7 @@ function renderSplitLightSections(device, capabilities) {
   }
 
   const upLightControls = `
-    ${renderToggleControl(device, 'ToggleUpLight', 'Power', device.state.up_light === 1)}
+    ${renderToggleControl(device, lightPowerAction(device, 'UpLight', device.state.up_light === 1), 'Power', device.state.up_light === 1)}
     ${capabilities.upDownDimmer ? `
       <div class="button-row">
         ${renderActionButton(device, 'StartUpLightDimmer', 'Start Dimmer', 'secondary-button')}
@@ -146,7 +162,7 @@ function renderSplitLightSections(device, capabilities) {
     ` : ''}
   `;
   const downLightControls = `
-    ${renderToggleControl(device, 'ToggleDownLight', 'Power', device.state.down_light === 1)}
+    ${renderToggleControl(device, lightPowerAction(device, 'DownLight', device.state.down_light === 1), 'Power', device.state.down_light === 1)}
     ${capabilities.upDownDimmer ? `
       <div class="button-row">
         ${renderActionButton(device, 'StartDownLightDimmer', 'Start Dimmer', 'secondary-button')}
@@ -203,6 +219,13 @@ function renderShadeControls(device, capabilities) {
         <input data-action="position" data-device-id="${device.id}" type="range" min="0" max="100" value="${position}">
       </label>
     ` : ''}
+    ${capabilities.openClose || capabilities.hold ? `
+      <div class="button-row">
+        ${capabilities.openClose ? renderActionButton(device, 'Close', 'Close', 'secondary-button') : ''}
+        ${capabilities.hold ? renderActionButton(device, 'Hold', 'Stop', 'secondary-button') : ''}
+        ${capabilities.openClose ? renderActionButton(device, 'Open', 'Open', 'secondary-button') : ''}
+      </div>
+    ` : ''}
     ${capabilities.preset ? renderActionButton(device, 'Preset', 'Preset', 'secondary-button') : ''}
   `);
 }
@@ -211,8 +234,20 @@ function renderFireplaceControls(device, capabilities) {
   const powerOn = device.state.power === 1;
   const flame = device.state.flame ?? 0;
 
+  const powerAction = capabilities.onOff ? (powerOn ? 'TurnOff' : 'TurnOn') : 'TogglePower';
+
   return renderControlSection('Fireplace', `
-    ${renderToggleControl(device, 'TogglePower', 'Power', powerOn)}
+    ${renderToggleControl(device, powerAction, 'Power', powerOn)}
+    ${capabilities.flameButtons && !capabilities.flame ? `
+      <div class="slider-control">
+        <span>Flame</span>
+        <strong>${flame}%</strong>
+      </div>
+      <div class="button-row">
+        ${renderActionButton(device, 'DecreaseFlame', 'Flame Down', 'secondary-button')}
+        ${renderActionButton(device, 'IncreaseFlame', 'Flame Up', 'secondary-button')}
+      </div>
+    ` : ''}
     ${capabilities.flame ? `
       <label class="slider-control">
         <span>Flame</span>

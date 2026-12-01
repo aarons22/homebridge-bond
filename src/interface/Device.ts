@@ -45,14 +45,39 @@ export namespace Device {
     return required.every(r => device.actions.includes(r));
   }
 
+  // Values match the light fields in Bond's device state.
+  export enum LightField {
+    Light = 'light',
+    UpLight = 'up_light',
+    DownLight = 'down_light',
+  }
+
+  const lightActions: Record<LightField, { on: Action; off: Action; toggle: Action }> = {
+    [LightField.Light]: { on: Action.TurnLightOn, off: Action.TurnLightOff, toggle: Action.ToggleLight },
+    [LightField.UpLight]: { on: Action.TurnUpLightOn, off: Action.TurnUpLightOff, toggle: Action.ToggleUpLight },
+    [LightField.DownLight]: { on: Action.TurnDownLightOn, off: Action.TurnDownLightOff, toggle: Action.ToggleDownLight },
+  };
+
+  // A light can be controlled with its toggle action or with both explicit on/off actions.
+  export function canControlLight(device: Device, field: LightField): boolean {
+    const { on, off, toggle } = lightActions[field];
+    return device.actions.includes(toggle) || (device.actions.includes(on) && device.actions.includes(off));
+  }
+
+  // Prefer the explicit on/off action: a toggle flips whatever the light is actually
+  // doing, so it inverts the controls once Bond's tracked state drifts.
+  export function lightPowerAction(device: Device, field: LightField, on: boolean): Action {
+    const actions = lightActions[field];
+    const explicit = on ? actions.on : actions.off;
+    return device.actions.includes(explicit) ? explicit : actions.toggle;
+  }
+
   export function CFhasLightbulb(device: Device): boolean {
-    const lightbulb = [Action.ToggleLight];
-    return device.actions.some(r => lightbulb.includes(r));
+    return canControlLight(device, LightField.Light);
   }
 
   export function CFhasUpDownLight(device: Device): boolean {
-    const required = [Action.ToggleUpLight, Action.ToggleDownLight];
-    return required.every(r => device.actions.includes(r));
+    return canControlLight(device, LightField.UpLight) && canControlLight(device, LightField.DownLight);
   }
 
   export function canSetSpeed(device: Device): boolean {
@@ -87,8 +112,17 @@ export namespace Device {
     return device.actions.some(r => fan.includes(r));
   }
 
+  // A fireplace can be powered on/off with either TogglePower or TurnOn + TurnOff.
+  export function FPhasPower(device: Device): boolean {
+    return FPhasToggle(device) || hasOffOn(device);
+  }
+
   export function FPhasFlame(device: Device): boolean {
-    const required = [Action.SetFlame, Action.TogglePower];
+    return device.actions.includes(Action.SetFlame) && FPhasPower(device);
+  }
+
+  export function FPcanIncreaseDecreaseFlame(device: Device): boolean {
+    const required = [Action.IncreaseFlame, Action.DecreaseFlame];
     return required.every(r => device.actions.includes(r));
   }
 
@@ -97,14 +131,29 @@ export namespace Device {
     return device.actions.some(r => fan.includes(r));
   }
 
+  export function MShasOpenClose(device: Device): boolean {
+    const required = [Action.Open, Action.Close];
+    return required.every(r => device.actions.includes(r));
+  }
+
+  // A shade can be opened/closed with ToggleOpen or with discrete Open + Close.
+  export function MScanOpenClose(device: Device): boolean {
+    return MShasToggle(device) || MShasOpenClose(device);
+  }
+
+  // Shades without SetPosition but with Preset show their preset ("My" on Somfy) as
+  // 50%, and any partial slider position sends Preset (#200, #262).
+  export function MSusesPresetPosition(device: Device): boolean {
+    return !MShasPosition(device) && MShasPreset(device);
+  }
+
   export function MShasPreset(device: Device): boolean {
     const required = [Action.Preset];
     return required.every(r => device.actions.includes(r));
   }
 
   export function LThasLightbulb(device: Device): boolean {
-    const lightbulb = [Action.ToggleLight];
-    return device.actions.some(r => lightbulb.includes(r));
+    return canControlLight(device, LightField.Light);
   }
 
   export function LThasBrightness(device: Device): boolean {

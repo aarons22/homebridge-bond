@@ -160,6 +160,42 @@ describe('GXhasToggle', () => {
   });
 });
 
+describe('canControlLight', () => {
+  it('accepts a toggle action', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight] });
+    expect(Device.canControlLight(device, Device.LightField.Light)).equal(true);
+  });
+
+  it('accepts explicit on and off actions', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnUpLightOn, Action.TurnUpLightOff] });
+    expect(Device.canControlLight(device, Device.LightField.UpLight)).equal(true);
+  });
+
+  it('rejects only one explicit action without a toggle', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnLightOff] });
+    expect(Device.canControlLight(device, Device.LightField.Light)).equal(false);
+  });
+});
+
+describe('lightPowerAction', () => {
+  it('prefers TurnLightOn / TurnLightOff', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight, Action.TurnLightOn, Action.TurnLightOff] });
+    expect(Device.lightPowerAction(device, Device.LightField.Light, true)).equal(Action.TurnLightOn);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, false)).equal(Action.TurnLightOff);
+  });
+
+  it('uses the explicit action for one direction and the toggle for the other', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.ToggleLight, Action.TurnLightOff] });
+    expect(Device.lightPowerAction(device, Device.LightField.Light, true)).equal(Action.ToggleLight);
+    expect(Device.lightPowerAction(device, Device.LightField.Light, false)).equal(Action.TurnLightOff);
+  });
+
+  it('maps down light actions', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnDownLightOn, Action.TurnDownLightOff] });
+    expect(Device.lightPowerAction(device, Device.LightField.DownLight, true)).equal(Action.TurnDownLightOn);
+  });
+});
+
 describe('FPhasToggle', () => {
   it('has toggle', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.Stop, Action.TogglePower] });
@@ -181,6 +217,40 @@ describe('FPhasFlame', () => {
   it('does not have flame and toggle power', () => {
     const device = DeviceFactory.createDevice({ actions: [Action.TogglePower] });
     expect(Device.FPhasFlame(device)).equal(false);
+  });
+
+  it('has flame with TurnOn/TurnOff instead of TogglePower', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.SetFlame, Action.TurnOn, Action.TurnOff] });
+    expect(Device.FPhasFlame(device)).equal(true);
+  });
+});
+
+describe('FPhasPower', () => {
+  it('has TogglePower', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TogglePower] });
+    expect(Device.FPhasPower(device)).equal(true);
+  });
+
+  it('has TurnOn and TurnOff', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnOn, Action.TurnOff] });
+    expect(Device.FPhasPower(device)).equal(true);
+  });
+
+  it('does not have power with only TurnOn', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.TurnOn] });
+    expect(Device.FPhasPower(device)).equal(false);
+  });
+});
+
+describe('FPcanIncreaseDecreaseFlame', () => {
+  it('has IncreaseFlame and DecreaseFlame', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.IncreaseFlame, Action.DecreaseFlame] });
+    expect(Device.FPcanIncreaseDecreaseFlame(device)).equal(true);
+  });
+
+  it('does not have both', () => {
+    const device = DeviceFactory.createDevice({ actions: [Action.IncreaseFlame] });
+    expect(Device.FPcanIncreaseDecreaseFlame(device)).equal(false);
   });
 });
 

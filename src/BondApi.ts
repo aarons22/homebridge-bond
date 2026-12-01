@@ -191,6 +191,12 @@ export class BondApi {
     return this.action(device, Action.TurnLightOff);
   }
 
+  // Turns a light on/off with its explicit action when the device has one,
+  // falling back to the toggle action otherwise.
+  public setLight(device: Device, field: Device.LightField, on: CharacteristicValue): Promise<void> {
+    return this.action(device, Device.lightPowerAction(device, field, on as boolean));
+  }
+
   public toggleFan(device: Device, on: CharacteristicValue): Promise<void> {
     const action = on as boolean ? Action.TurnOn : Action.TurnOff;
     return this.action(device, action);
@@ -202,6 +208,21 @@ export class BondApi {
 
   public togglePower(device: Device): Promise<void> {
     return this.action(device, Action.TogglePower);
+  }
+
+  // Sends an explicit TurnOn/TurnOff so the result doesn't depend on Bond's
+  // (possibly stale) idea of the current power state.
+  public setPower(device: Device, on: CharacteristicValue): Promise<void> {
+    const action = on as boolean ? Action.TurnOn : Action.TurnOff;
+    return this.action(device, action);
+  }
+
+  public increaseFlame(device: Device): Promise<void> {
+    return this.action(device, Action.IncreaseFlame, { argument: 1 });
+  }
+
+  public decreaseFlame(device: Device): Promise<void> {
+    return this.action(device, Action.DecreaseFlame, { argument: 1 });
   }
 
   public toggleOpen(device: Device): Promise<void> {

@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import 'mocha';
 import sinon from 'sinon';
 import { Action } from '../../src/enum/Action';
+import { Device } from '../../src/interface/Device';
 import { Bond } from '../../src/interface/Bond';
 import { BondPlatform } from '../../src/platform';
 import { DeviceType } from '../../src/enum/DeviceType';
@@ -104,7 +105,7 @@ describe('LightAccessory', () => {
   // -------------------------------------------------------------------------
 
   describe('observer callbacks', () => {
-    it('calls toggleLight when light turned on', async () => {
+    it('sets the light with setLight when turned on', async () => {
       const device = DeviceFactory.createDevice({ type: DeviceType.Light, actions: [Action.ToggleLight] });
       const platform = createMockPlatform();
       const accessory = new MockPlatformAccessory(device);
@@ -119,7 +120,16 @@ describe('LightAccessory', () => {
       on.value = false;
       await on.simulateSet(true);
 
-      sinon.assert.calledOnce(bond.api.toggleLight as sinon.SinonStub);
+      sinon.assert.calledOnceWithExactly(bond.api.setLight as sinon.SinonStub, device, Device.LightField.Light, true);
+    });
+
+    it('observes a light that only has TurnLightOn/TurnLightOff (#209)', async () => {
+      const { accessory, bond, platform } = buildLight([Action.TurnLightOn, Action.TurnLightOff]);
+      sinon.assert.notCalled(platform.error as sinon.SinonStub);
+      const on = lightSvc(accessory)!.getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = true;
+      await on.simulateSet(false);
+      sinon.assert.calledOnceWithMatch(bond.api.setLight as sinon.SinonStub, sinon.match.any, Device.LightField.Light, false);
     });
 
     it('calls setBrightness with value when brightness changes', async () => {

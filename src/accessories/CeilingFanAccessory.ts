@@ -4,7 +4,7 @@ import { BondPlatform } from '../platform';
 import { BondPlatformConfig } from '../interface/config';
 import { PlatformAccessory } from 'homebridge';
 import { Device } from '../interface/Device';
-import { ButtonService, FanService, LightbulbService, SwitchService } from '../Services';
+import { ButtonService, FanService, ImplicitPowerOn, LightbulbService, SwitchService } from '../Services';
 import { Observer } from '../Observer';
 
 export class CeilingFanAccessory implements BondAccessory  {
@@ -33,6 +33,7 @@ export class CeilingFanAccessory implements BondAccessory  {
   minStep: number
   maxValue: number
   values: number[]
+  private speedWrites = new ImplicitPowerOn()
 
   constructor(
     platform: BondPlatform,
@@ -200,6 +201,13 @@ export class CeilingFanAccessory implements BondAccessory  {
     }
 
     Observer.set(this.fanService.on, async (value) => {
+      // SetSpeed already turns the fan on; a following TurnOn is redundant, and on
+      // fans whose TurnOn is an RF toggle it switches the fan straight back off (#255).
+      if (value === true && this.fanService.rotationSpeed && await this.speedWrites.wasJustTurnedOn()) {
+        this.platform.debug(this.accessory, 'Skipping TurnOn: SetSpeed already turned the fan on');
+        return;
+      }
+
       await bond.api.toggleFan(device, value)
         .then(() => { 
           this.platform.debug(this.accessory, `Set fan power: ${value}`);
@@ -229,6 +237,7 @@ export class CeilingFanAccessory implements BondAccessory  {
       const index = step as number / this.minStep - 1;
       const speed = this.values[index];
 
+      this.speedWrites.markLevelWrite();
       await bond.api.setFanSpeed(device, speed)
         .then(() => {
           this.platform.debug(this.accessory, `Set fan speed: ${speed}`);
@@ -297,11 +306,11 @@ export class CeilingFanAccessory implements BondAccessory  {
 
       const subtype = service.subType;
       if(subtype === 'UpLight' || subtype === 'ToggleUpLight') {
-        promise = bond.api.toggleState(device, 'up_light');
+        promise = bond.api.toggleState(device, Device.LightField.UpLight);
       } else if(subtype === 'DownLight' || subtype === 'ToggleDownLight') {
-        promise = bond.api.toggleState(device, 'down_light');
+        promise = bond.api.toggleState(device, Device.LightField.DownLight);
       } else {
-        promise = bond.api.toggleState(device, 'light');
+        promise = bond.api.toggleState(device, Device.LightField.Light);
       }
       
       await promise

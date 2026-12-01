@@ -13,17 +13,45 @@ This plugin currently supports the following devices and features:
 - Multiple Bonds
 - Supported Devices
   - Ceiling Fan
-    - Light on/off
-    - Up/Down light
+    - Light on/off. Uses explicit `TurnLightOn`/`TurnLightOff` when the Bond has them, so HomeKit stays correct even if Bond's tracked state drifts.
+    - Up/Down light (explicit on/off actions preferred the same way)
     - Fan Speeds 1-8 (dynamic based on bond configuration)
     - Light Dimming
   - Blinds
-    - Open / Close
+    - Open / Close. Uses explicit `Open`/`Close` when the Bond has them instead of `ToggleOpen`.
+    - Position slider (when the Bond supports `SetPosition`)
+    - Preset ("My" on Somfy) for shades without position control, shown as 50% — see [Shades with a preset but no position control](#shades-with-a-preset-but-no-position-control)
   - Generic Device
     - On / Off (appears as switch in HomeKit)
   - Fireplace
-    - Flame On / Off (appears as switch in HomeKit)
+    - Flame On / Off (appears as switch in HomeKit). Uses explicit `TurnOn`/`TurnOff` when the Bond has them, so HomeKit stays correct even if Bond's tracked state drifts.
+    - Flame level (appears as a dimmable light when the Bond supports `SetFlame`)
+    - Flame Up / Flame Down buttons (when the Bond has `IncreaseFlame`/`DecreaseFlame` but not `SetFlame`)
 
+
+### Shades with a preset but no position control
+
+This applies to shades whose Bond device has `Preset` but not `SetPosition`, which is typical of Somfy RTS shades (the "My" button). It's a deliberate design choice, not the only possible fix, so here's how it works and why.
+
+**The problem ([#200](https://github.com/aarons22/homebridge-bond/issues/200), [#262](https://github.com/aarons22/homebridge-bond/issues/262)).** Bond only tracks whether such a shade is open or closed. After a Preset, the shade is partly open, but Bond reports it as `open`, so HomeKit showed it fully open. HomeKit then had no way to open it the rest of the way: tapping the tile closes it, dragging to 100% does nothing because it's already at 100%, and Siri or scenes that open it send nothing. On Somfy, "My" is also the stop command, and Bond's API reports a shade as `open` after a stop too.
+
+**What the plugin does:**
+
+| In HomeKit | Sent to Bond | Shown in HomeKit |
+| --- | --- | --- |
+| Slider to 0% | `Close` | 0% |
+| Slider to 100% | `Open` | 100% |
+| Slider anywhere in between | `Preset`, once the slider has been still for 1.5 s | 50% |
+| Preset switch | `Preset`, immediately | 50% |
+
+- While the shade is at its preset, the plugin keeps showing 50% even though Bond reports `open`, until the next Open or Close, or until Bond reports it closed. From 50% you can open or close it normally. This is remembered across Homebridge restarts.
+- The slider is continuous. The Home app ignores a coarser step (it only offers fully open or closed), and a shade without position control can't stop at an arbitrary point anyway, so "partly open" means its preset.
+- Preset waits for the drag to finish because the Home app sends in-between values while you drag. Sending "My" more than once would stop a moving Somfy shade partway. Ending a drag at 0% or 100% cancels the pending Preset. Moving the slider around the middle while the shade is already at its preset sends nothing.
+
+**Limitations:**
+
+- A Preset or stop from the Bond app or a physical remote still shows the shade as fully open. Bond's push updates only carry device state, so the plugin can't tell that apart from a real Open.
+- The plugin reads a device's actions when the accessory is first added. If you add `Preset` (or `Open`/`Close`) to a shade in the Bond app later, remove that accessory from Homebridge's cached accessories so it's added again.
 
 You can view the backlog of features [here](https://github.com/aarons22/homebridge-bond/). Feel free to add a feature request in the Issues tab!
 

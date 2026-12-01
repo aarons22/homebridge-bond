@@ -22,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20.x'
+          node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
       
       - name: Check if version changed
@@ -69,11 +69,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20.x'
+          node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Update npm to latest version for OIDC support
-        run: npm install -g npm@latest
+      - name: Update npm for OIDC support (trusted publishing needs >= 11.5.1)
+        run: npm install -g npm@11
       
       - name: Install dependencies
         run: npm install
@@ -121,8 +121,15 @@ jobs:
         run: |
           VERSION="${{ needs.check-version.outputs.new-version }}"
           
-          # Get the previous tag
-          PREVIOUS_TAG=$(git describe --abbrev=0 --tags $(git rev-list --tags --skip=1 --max-count=1) 2>/dev/null || echo "")
+          # Get the previous tag. The release tag for this version doesn't exist
+          # yet (the release step below creates it), so find the nearest tag
+          # reachable from HEAD. Stable releases skip prerelease tags so the
+          # notes cover everything since the last stable version.
+          if [[ "$VERSION" == *-* ]]; then
+            PREVIOUS_TAG=$(git describe --abbrev=0 --tags --exclude "v$VERSION" HEAD 2>/dev/null || echo "")
+          else
+            PREVIOUS_TAG=$(git describe --abbrev=0 --tags --exclude "v$VERSION" --exclude '*-*' HEAD 2>/dev/null || echo "")
+          fi
           
           # Generate changelog
           if [ -n "$PREVIOUS_TAG" ]; then

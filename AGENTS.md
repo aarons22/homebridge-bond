@@ -70,6 +70,17 @@ Services are dynamically added/removed based on:
 - **Always** checks if `value === characteristic.value` before acting (prevents duplicate API calls)
 - Used consistently across all service implementations
 
+### Explicit Actions Over Toggles
+Bond can't observe RF devices, so its tracked state drifts from reality, and a toggle action then does the opposite of what HomeKit asked for.
+- Prefer explicit actions when the device has them: `TurnOn`/`TurnOff` (fireplace power), `TurnLightOn`/`TurnLightOff` and the up/down light equivalents (`Device.lightPowerAction`), `Open`/`Close` (shades). Fall back to the toggle only when the explicit action is missing.
+- Capability checks accept either form (`Device.FPhasPower`, `Device.canControlLight`, `Device.MScanOpenClose`).
+
+### Actions That Turn a Device On by Themselves
+`SetSpeed` and `SetFlame` power the device on. HomeKit sends On together with the level (dragging a slider up from off), and HAP runs both handlers concurrently, so a following `TurnOn`/`TogglePower` is redundant or, on RF toggles, turns the device straight back off. Use `ImplicitPowerOn` in `src/Services.ts` to skip the power command after a recent level write.
+
+### Shades With a Preset but No Position Control
+A deliberate design choice (#200, #262), documented for users in the README section "Shades with a preset but no position control". In `ShadesAccessory`: any partial slider position sends `Preset` once the slider has settled (`presetSettleMs`), the shade is shown at 50% while Bond reports `open` (`accessory.context.shadeAtPreset`), and `Open`/`Close` clear it. Don't change this to a 0/50/100 step slider (the Home app ignores it) or send Preset on every in-between value (a second Somfy "My" stops a moving shade).
+
 ### Device Capability Helpers
 Use static methods on `Device` namespace (`src/interface/Device.ts`):
 ```typescript
@@ -115,7 +126,7 @@ Defined in `config.schema.json`. Key points:
 - Run `npm run coverage` for coverage report
 
 ## Version Compatibility
-- Node.js: ^18.20.4 || ^20.15.1 || ^22
+- Node.js: ^20.19.0 || ^22 || ^24 || ^26
 - Homebridge: ^1.6.0 || ^2.0.0-beta.0
 - TypeScript: ES2019 target, strict mode enabled
 - Uses axios 1.6.0+ (check for breaking changes if upgrading)

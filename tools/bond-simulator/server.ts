@@ -12,6 +12,7 @@ export const SIM_LIGHT_ID = '00000001';
 export const SIM_DIMMABLE_LIGHT_ID = '00000002';
 export const SIM_SET_BRIGHTNESS_ONLY_LIGHT_ID = '00000003';
 export const SIM_TURN_LIGHT_OFF_ONLY_LIGHT_ID = '00000004';
+export const SIM_ON_OFF_LIGHT_ID = '00000005';
 export const SIM_BASIC_FAN_ID = '00000101';
 export const SIM_DIRECTION_FAN_ID = '00000102';
 export const SIM_SPEED_BUTTON_FAN_ID = '00000103';
@@ -20,11 +21,16 @@ export const SIM_UP_DOWN_LIGHT_FAN_ID = '00000105';
 export const SIM_DIMMER_FAN_ID = '00000106';
 export const SIM_UP_DOWN_DIMMER_FAN_ID = '00000107';
 export const SIM_BRIGHTNESS_BUTTON_FAN_ID = '00000108';
+export const SIM_ON_OFF_LIGHT_FAN_ID = '00000109';
+export const SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID = '00000110';
 export const SIM_TOGGLE_SHADE_ID = '00000201';
 export const SIM_POSITION_SHADE_ID = '00000202';
 export const SIM_AWNING_SHADE_ID = '00000203';
+export const SIM_SOMFY_SHADE_ID = '00000204';
 export const SIM_BASIC_FIREPLACE_ID = '00000301';
 export const SIM_FLAME_FIREPLACE_ID = '00000302';
+export const SIM_ON_OFF_FLAME_FIREPLACE_ID = '00000303';
+export const SIM_FLAME_BUTTON_FIREPLACE_ID = '00000304';
 export const SIM_GENERIC_ID = '00000401';
 
 type JsonObject = Record<string, unknown>;
@@ -165,6 +171,55 @@ export class BondSimulatorServer {
         },
         state: {
           light: 0,
+        },
+      },
+      {
+        // No ToggleLight: only discrete TurnLightOn/TurnLightOff.
+        id: SIM_ON_OFF_LIGHT_ID,
+        name: 'On/Off Light',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'LT',
+        actions: ['TurnLightOn', 'TurnLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: null,
+        },
+        state: {
+          light: 0,
+        },
+      },
+      {
+        id: SIM_ON_OFF_LIGHT_FAN_ID,
+        name: 'Fan With On/Off Light',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'CF',
+        actions: ['TurnOn', 'TurnOff', 'SetSpeed', 'ToggleLight', 'TurnLightOn', 'TurnLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: 3,
+        },
+        state: {
+          power: 0,
+          speed: 1,
+          light: 0,
+        },
+      },
+      {
+        id: SIM_ON_OFF_UP_DOWN_LIGHT_FAN_ID,
+        name: 'Fan With On/Off Up Down Lights',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'CF',
+        actions: ['TurnOn', 'TurnOff', 'SetSpeed', 'TurnUpLightOn', 'TurnUpLightOff', 'TurnDownLightOn', 'TurnDownLightOff'],
+        properties: {
+          trust_state: true,
+          max_speed: 3,
+        },
+        state: {
+          power: 0,
+          speed: 1,
+          light: 1,
+          up_light: 0,
+          down_light: 0,
         },
       },
       {
@@ -357,6 +412,23 @@ export class BondSimulatorServer {
         },
       },
       {
+        // Somfy RTS-style shade: discrete Up/Down (Open/Close) plus a "My" button,
+        // which Bond exposes as both Preset and Hold (same RF command). Per the Bond
+        // API, after Hold the shade's real position is unknown and Bond reports it
+        // as open (used to reproduce #200 / #262).
+        id: SIM_SOMFY_SHADE_ID,
+        name: 'Somfy Shade',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'MS',
+        actions: ['Open', 'Close', 'ToggleOpen', 'Hold', 'Preset'],
+        properties: {
+          trust_state: false,
+        },
+        state: {
+          open: 0,
+        },
+      },
+      {
         id: SIM_BASIC_FIREPLACE_ID,
         name: 'Basic Fireplace',
         location: DEFAULT_DEVICE_LOCATION,
@@ -375,6 +447,36 @@ export class BondSimulatorServer {
         location: DEFAULT_DEVICE_LOCATION,
         type: 'FP',
         actions: ['TogglePower', 'SetFlame'],
+        properties: {
+          trust_state: true,
+        },
+        state: {
+          power: 0,
+          flame: 50,
+        },
+      },
+      {
+        // No TogglePower: power is only controllable with discrete TurnOn/TurnOff.
+        id: SIM_ON_OFF_FLAME_FIREPLACE_ID,
+        name: 'On/Off Flame Fireplace',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'FP',
+        actions: ['TurnOn', 'TurnOff', 'SetFlame'],
+        properties: {
+          trust_state: true,
+        },
+        state: {
+          power: 0,
+          flame: 50,
+        },
+      },
+      {
+        // No SetFlame: flame can only be stepped with IncreaseFlame/DecreaseFlame.
+        id: SIM_FLAME_BUTTON_FIREPLACE_ID,
+        name: 'Flame Button Fireplace',
+        location: DEFAULT_DEVICE_LOCATION,
+        type: 'FP',
+        actions: ['TogglePower', 'TurnOn', 'TurnOff', 'IncreaseFlame', 'DecreaseFlame'],
         properties: {
           trust_state: true,
         },
@@ -643,6 +745,18 @@ export class BondSimulatorServer {
       return this.setLight(deviceId, 0);
     }
 
+    if (actionName === 'TurnLightOn') {
+      return this.setLight(deviceId, 1);
+    }
+
+    if (actionName === 'TurnUpLightOn' || actionName === 'TurnUpLightOff') {
+      return this.setLightField(deviceId, 'up_light', actionName === 'TurnUpLightOn' ? 1 : 0);
+    }
+
+    if (actionName === 'TurnDownLightOn' || actionName === 'TurnDownLightOff') {
+      return this.setLightField(deviceId, 'down_light', actionName === 'TurnDownLightOn' ? 1 : 0);
+    }
+
     if (actionName === 'TurnOn') {
       return this.setFanPower(deviceId, 1);
     }
@@ -679,12 +793,26 @@ export class BondSimulatorServer {
       return this.toggleOpen(deviceId);
     }
 
+    if (actionName === 'Open') {
+      return this.setOpen(deviceId, 1);
+    }
+
+    if (actionName === 'Close') {
+      return this.setOpen(deviceId, 0);
+    }
+
+    if (actionName === 'Hold') {
+      // Bond API: "When Hold is called the device is now in an unknown state and will show as open."
+      return this.setOpen(deviceId, 1);
+    }
+
     if (actionName === 'SetPosition' && typeof body.argument === 'number') {
       return this.setPosition(deviceId, body.argument);
     }
 
     if (actionName === 'Preset') {
-      return this.setPosition(deviceId, 50);
+      // Position shades move to 50; shades without position just report open.
+      return device.state.position !== undefined ? this.setPosition(deviceId, 50) : this.setOpen(deviceId, 1);
     }
 
     if (actionName === 'TogglePower') {
@@ -693,6 +821,14 @@ export class BondSimulatorServer {
 
     if (actionName === 'SetFlame' && typeof body.argument === 'number') {
       return this.setFlame(deviceId, body.argument);
+    }
+
+    if (actionName === 'IncreaseFlame') {
+      return this.stepFlame(deviceId, this.flameStepArgument(body));
+    }
+
+    if (actionName === 'DecreaseFlame') {
+      return this.stepFlame(deviceId, -this.flameStepArgument(body));
     }
 
     if (this.isHoldAction(actionName)) {
@@ -802,6 +938,34 @@ export class BondSimulatorServer {
     return true;
   }
 
+  private setLightField(deviceId: string, field: 'up_light' | 'down_light', value: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state[field] === undefined) {
+      return false;
+    }
+
+    if (value === 1) {
+      device.state.light = 1;
+    }
+    device.state[field] = value;
+    this.broadcastState(device.id);
+    return true;
+  }
+
+  private setOpen(deviceId: string, value: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state.open === undefined) {
+      return false;
+    }
+
+    device.state.open = value;
+    if (device.state.position !== undefined) {
+      device.state.position = this.shadePositionForOpen(device, value);
+    }
+    this.broadcastState(device.id);
+    return true;
+  }
+
   private toggleOpen(deviceId: string) {
     const device = this.getSimulatorDevice(deviceId);
     if (!device || device.state.open === undefined) {
@@ -868,6 +1032,28 @@ export class BondSimulatorServer {
 
     device.state.flame = this.normalizePercent(value);
     device.state.power = device.state.flame > 0 ? 1 : 0;
+    this.broadcastState(device.id);
+    return true;
+  }
+
+  private flameStepArgument(body: JsonObject) {
+    return typeof body.argument === 'number' && body.argument > 0 ? body.argument : 1;
+  }
+
+  // Mirrors the Bond API: IncreaseFlame implicitly turns the fireplace on;
+  // DecreaseFlame never goes below 1 and is ignored while the fireplace is off.
+  private stepFlame(deviceId: string, delta: number) {
+    const device = this.getSimulatorDevice(deviceId);
+    if (!device || device.state.flame === undefined || device.state.power === undefined) {
+      return false;
+    }
+
+    if (delta < 0 && device.state.power === 0) {
+      return true;
+    }
+
+    device.state.flame = Math.max(1, this.normalizePercent(device.state.flame + delta));
+    device.state.power = 1;
     this.broadcastState(device.id);
     return true;
   }

@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import 'mocha';
 import sinon from 'sinon';
 import { Action } from '../../src/enum/Action';
+import { Device } from '../../src/interface/Device';
 import { Bond } from '../../src/interface/Bond';
 import { BondPlatform } from '../../src/platform';
 import { CeilingFanAccessory } from '../../src/accessories/CeilingFanAccessory';
@@ -10,6 +11,7 @@ import { PlatformAccessory } from 'homebridge';
 import { MockPlatformAccessory, MockCharacteristic, CharacteristicTokens, ServiceTokens } from '../helpers/hapStubs';
 import { createMockPlatform, createMockBond } from '../helpers/platformStubs';
 import { DeviceFactory } from '../factories/device';
+import { ImplicitPowerOn } from '../../src/Services';
 
 const FAN_ACTIONS_BASIC = [Action.TurnOn, Action.TurnOff, Action.SetSpeed];
 const FAN_ACTIONS_WITH_LIGHT = [...FAN_ACTIONS_BASIC, Action.ToggleLight];
@@ -326,13 +328,104 @@ describe('CeilingFanAccessory', () => {
       sinon.assert.calledWith(bond.api.toggleDirection as sinon.SinonStub, device);
     });
 
-    it('calls toggleLight when light characteristic changes', async () => {
+    it('calls setLight when light characteristic changes', async () => {
       const { accessory, bond, device } = buildFan(FAN_ACTIONS_WITH_LIGHT, 3);
       const lightSvc = accessory.getService(ServiceTokens.Lightbulb);
       const on = lightSvc!.getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
       on.value = false;
       await on.simulateSet(true);
-      sinon.assert.calledWith(bond.api.toggleLight as sinon.SinonStub, device);
+      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, Device.LightField.Light, true);
+    });
+
+    describe('HomeKit names', () => {
+      function configuredName(accessory: MockPlatformAccessory, type: unknown, subType?: string) {
+        const svc = subType ? accessory.getServiceById(type, subType) : accessory.getService(type);
+        return (svc!.getCharacteristic(CharacteristicTokens.ConfiguredName) as MockCharacteristic).value;
+      }
+
+      it('drops the accessory name from up/down light names', () => {
+        const { accessory } = buildFan(FAN_ACTIONS_WITH_UPDOWN, 3);
+        expect(configuredName(accessory, ServiceTokens.Lightbulb, 'UpLight')).to.equal('Up Light');
+        expect(configuredName(accessory, ServiceTokens.Lightbulb, 'DownLight')).to.equal('Down Light');
+      });
+
+      it('drops the accessory name from the fan light and speed buttons', () => {
+        const light = buildFan(FAN_ACTIONS_WITH_LIGHT, 3).accessory;
+        expect(configuredName(light, ServiceTokens.Lightbulb)).to.equal('Light');
+
+        const buttons = buildFan(FAN_ACTIONS_INC_DEC).accessory;
+        expect(configuredName(buttons, ServiceTokens.Switch, 'IncreaseSpeed')).to.equal('Increase Speed');
+      });
+
+      it('replaces the old unshortened default on a cached service', () => {
+        const device = DeviceFactory.createDevice({ type: DeviceType.CeilingFan, actions: FAN_ACTIONS_WITH_UPDOWN, maxSpeed: 3 });
+        const accessory = new MockPlatformAccessory(device, 'Living Room Fan');
+        const cached = accessory.addService(ServiceTokens.Lightbulb, 'Living Room Fan Up Light', 'UpLight');
+        cached.getCharacteristic(CharacteristicTokens.ConfiguredName).updateValue('Living Room Fan Up Light');
+        new CeilingFanAccessory(
+          createMockPlatform() as unknown as BondPlatform,
+          accessory as unknown as PlatformAccessory,
+          createMockBond() as unknown as Bond,
+        );
+        expect(cached.getCharacteristic(CharacteristicTokens.ConfiguredName).value).to.equal('Up Light');
+      });
+    });
+
+    it('creates a light for a fan with only TurnLightOn/TurnLightOff (#209)', () => {
+      const { accessory } = buildFan([...FAN_ACTIONS_BASIC, Action.TurnLightOn, Action.TurnLightOff], 3);
+      expect(accessory.getService(ServiceTokens.Lightbulb)).to.not.be.undefined;
+    });
+
+    it('sets the up light with the up_light field', async () => {
+      const { accessory, bond, device } = buildFan(
+        [...FAN_ACTIONS_BASIC, Action.TurnUpLightOn, Action.TurnUpLightOff, Action.TurnDownLightOn, Action.TurnDownLightOff], 3,
+      );
+      const on = accessory.getServiceById(ServiceTokens.Lightbulb, 'UpLight')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = false;
+      await on.simulateSet(true);
+      sinon.assert.calledWith(bond.api.setLight as sinon.SinonStub, device, Device.LightField.UpLight, true);
+    });
+
+    describe('turning on with a speed (#255)', () => {
+      const originalSettle = ImplicitPowerOn.settleMs;
+      beforeEach(() => {
+        ImplicitPowerOn.settleMs = 0;
+      });
+      afterEach(() => {
+        ImplicitPowerOn.settleMs = originalSettle;
+      });
+
+      it('skips TurnOn when SetSpeed arrives in the same HomeKit write', async () => {
+        const { accessory, bond, device } = buildFan(FAN_ACTIONS_BASIC, 3);
+        const on = fanOn(accessory);
+        const rs = rotationSpeed(accessory);
+        on.value = false;
+        rs.value = 0;
+        // HAP runs both write handlers concurrently for a single request.
+        await Promise.all([rs.simulateSet(66), on.simulateSet(true)]);
+        sinon.assert.calledWith(bond.api.setFanSpeed as sinon.SinonStub, device, 2);
+        sinon.assert.notCalled(bond.api.toggleFan as sinon.SinonStub);
+      });
+
+      it('still sends TurnOn when only On is set', async () => {
+        const { accessory, bond, device } = buildFan(FAN_ACTIONS_BASIC, 3);
+        const on = fanOn(accessory);
+        on.value = false;
+        await on.simulateSet(true);
+        sinon.assert.calledOnceWithExactly(bond.api.toggleFan as sinon.SinonStub, device, true);
+      });
+
+      it('still sends TurnOff right after a speed change', async () => {
+        const { accessory, bond, device } = buildFan(FAN_ACTIONS_BASIC, 3);
+        const on = fanOn(accessory);
+        const rs = rotationSpeed(accessory);
+        rs.value = 33;
+        await rs.simulateSet(66);
+        on.value = true;
+        await on.simulateSet(false);
+        sinon.assert.calledOnceWithExactly(bond.api.toggleFan as sinon.SinonStub, device, false);
+      });
     });
 
     it('calls toggleState for light when toggle light button pressed', async () => {

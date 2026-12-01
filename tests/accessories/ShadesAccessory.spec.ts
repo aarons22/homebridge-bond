@@ -296,5 +296,170 @@ describe('ShadesAccessory', () => {
       await on.simulateSet(true);
       sinon.assert.calledWith(bond.api.hold as sinon.SinonStub, device);
     });
+
+    it('runs Preset without a slider to update', async () => {
+      const { accessory, bond, device, platform } = buildShades(
+        [Action.Open, Action.Close, Action.Hold, Action.Preset], undefined, switchConfig);
+      const on = accessory.getServiceById(ServiceTokens.Switch, 'Preset')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = false;
+      await on.simulateSet(true);
+      sinon.assert.calledWith(bond.api.preset as sinon.SinonStub, device);
+      sinon.assert.notCalled(platform.error as sinon.SinonStub);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Discrete Open/Close and preset position (#200, #262)
+  // -------------------------------------------------------------------------
+
+  describe('Somfy-style shade (Open/Close + Preset, no SetPosition)', () => {
+    const SOMFY = [Action.Open, Action.Close, Action.ToggleOpen, Action.Hold, Action.Preset];
+    let clock: sinon.SinonFakeTimers;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    // Partial slider positions send Preset only once the slider has settled.
+    async function settle() {
+      await clock.tickAsync(ShadesAccessory.presetSettleMs);
+    }
+
+    function pressPreset(accessory: MockPlatformAccessory) {
+      const on = accessory.getServiceById(ServiceTokens.Switch, 'Preset')!
+        .getCharacteristic(CharacteristicTokens.On) as MockCharacteristic;
+      on.value = false;
+      return on.simulateSet(true);
+    }
+
+    it('uses a continuous slider (the Home app ignores larger steps)', () => {
+      const { accessory } = buildShades(SOMFY);
+      expect(targetPos(accessory).getProps()['minStep']).to.equal(1);
+    });
+
+    it('sends Preset for any partial position and shows it as 50%', async () => {
+      const { accessory, bond, device } = buildShades(SOMFY);
+      const tp = targetPos(accessory);
+      tp.value = 0;
+      await tp.simulateSet(30);
+      await settle();
+
+      sinon.assert.calledOnceWithExactly(bond.api.preset as sinon.SinonStub, device);
+      sinon.assert.notCalled(bond.api.open as sinon.SinonStub);
+      expect(currentPos(accessory).value).to.equal(50);
+      expect(targetPos(accessory).value).to.equal(50);
+    });
+
+    it('sends Open / Close instead of ToggleOpen', async () => {
+      const { accessory, bond, device } = buildShades(SOMFY);
+      const tp = targetPos(accessory);
+      tp.value = 0;
+      await tp.simulateSet(100);
+      tp.value = 100;
+      await tp.simulateSet(0);
+
+      sinon.assert.calledOnceWithExactly(bond.api.open as sinon.SinonStub, device);
+      sinon.assert.calledOnceWithExactly(bond.api.close as sinon.SinonStub, device);
+      sinon.assert.notCalled(bond.api.toggleOpen as sinon.SinonStub);
+    });
+
+    it('sends Preset when the slider is set to 50', async () => {
+      const { accessory, bond, device } = buildShades(SOMFY);
+      const tp = targetPos(accessory);
+      tp.value = 0;
+      await tp.simulateSet(50);
+      sinon.assert.notCalled(bond.api.preset as sinon.SinonStub);
+
+      await settle();
+      sinon.assert.calledOnceWithExactly(bond.api.preset as sinon.SinonStub, device);
+      expect(currentPos(accessory).value).to.equal(50);
+    });
+
+    it('sends a single Preset for a drag through several partial positions', async () => {
+      const { accessory, bond } = buildShades(SOMFY);
+      const tp = targetPos(accessory);
+      tp.value = 0;
+      await tp.simulateSet(20);
+      tp.value = 20;
+      await tp.simulateSet(45);
+      tp.value = 45;
+      await tp.simulateSet(70);
+      await settle();
+
+      sinon.assert.calledOnce(bond.api.preset as sinon.SinonStub);
+    });
+
+    it('sends only Open when a drag ends at 100', async () => {
+      const { accessory, bond, device } = buildShades(SOMFY);
+      const tp = targetPos(accessory);
+      tp.value = 0;
+      await tp.simulateSet(40);
+      tp.value = 40;
+      await tp.simulateSet(100);
+      await settle();
+
+      sinon.assert.notCalled(bond.api.preset as sinon.SinonStub);
+      sinon.assert.calledOnceWithExactly(bond.api.open as sinon.SinonStub, device);
+    });
+
+    it('does not send Preset again while already at the preset position', async () => {
+      const { accessory, bond } = buildShades(SOMFY);
+      await pressPreset(accessory);
+      const tp = targetPos(accessory);
+      await tp.simulateSet(65);
+      await settle();
+
+      sinon.assert.calledOnce(bond.api.preset as sinon.SinonStub);
+      expect(currentPos(accessory).value).to.equal(50);
+    });
+
+    it('keeps showing 50% when Bond reports open after a preset', async () => {
+      const { acc, accessory } = buildShades(SOMFY);
+      await pressPreset(accessory);
+      acc.updateState({ open: 1 });
+
+      expect(currentPos(accessory).value).to.equal(50);
+      expect(targetPos(accessory).value).to.equal(50);
+    });
+
+    it('can open fully after a preset (the #200 / #262 scenario)', async () => {
+      const { acc, accessory, bond, device } = buildShades(SOMFY);
+      await pressPreset(accessory);
+      acc.updateState({ open: 1 });
+
+      await targetPos(accessory).simulateSet(100);
+      sinon.assert.calledOnceWithExactly(bond.api.open as sinon.SinonStub, device);
+      expect(currentPos(accessory).value).to.equal(100);
+
+      // Bond still reports open; now that means fully open.
+      acc.updateState({ open: 1 });
+      expect(currentPos(accessory).value).to.equal(100);
+    });
+
+    it('clears the preset position when Bond reports closed', async () => {
+      const { acc, accessory } = buildShades(SOMFY);
+      await pressPreset(accessory);
+      acc.updateState({ open: 0 });
+      acc.updateState({ open: 1 });
+
+      expect(currentPos(accessory).value).to.equal(100);
+    });
+
+    it('remembers the preset position across restarts (accessory context)', async () => {
+      const { accessory } = buildShades(SOMFY);
+      await pressPreset(accessory);
+      expect(accessory.context).to.have.property('shadeAtPreset', true);
+    });
+
+    it('does not log an error for an Open/Close-only shade', () => {
+      const { platform } = buildShades([Action.Open, Action.Close]);
+      sinon.assert.notCalled(platform.error as sinon.SinonStub);
+    });
+
+    it('keeps the open/closed-only slider for shades without Preset', () => {
+      const { accessory } = buildShades([Action.Open, Action.Close, Action.ToggleOpen]);
+      expect(targetPos(accessory).getProps()['minStep']).to.equal(100);
+    });
   });
 });
