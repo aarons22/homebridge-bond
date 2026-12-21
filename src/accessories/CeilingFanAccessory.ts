@@ -69,6 +69,29 @@ export class CeilingFanAccessory implements BondAccessory  {
       }
     }
 
+    if (bond.config?.hide_fan_lights?.includes(device.id)) {
+      // Cached accessories can still carry light services from a previous configuration.
+      for (const subtype of ['UpLight', 'DownLight']) {
+        const light = accessory.getServiceById(platform.Service.Lightbulb, subtype);
+        if (light) {
+          accessory.removeService(light);
+        }
+      }
+      const light = accessory.getService(platform.Service.Lightbulb);
+      if (light) {
+        accessory.removeService(light);
+      }
+      for (const subtype of ['ToggleState', 'ToggleUpLight', 'ToggleDownLight', 'Dimmer',
+        'UpLight', 'DownLight', 'IncreaseBrightness', 'DecreaseBrightness']) {
+        const control = accessory.getServiceById(platform.Service.Switch, subtype);
+        if (control) {
+          accessory.removeService(control);
+        }
+      }
+      this.observe(bond);
+      return;
+    }
+
     if (Device.CFhasUpDownLight(device)) {
       this.upLightService = new LightbulbService(platform, accessory, `${accessory.displayName} Up Light`, 'UpLight');
       this.downLightService = new LightbulbService(platform, accessory, `${accessory.displayName} Down Light`, 'DownLight');

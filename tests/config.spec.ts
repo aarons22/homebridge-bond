@@ -20,6 +20,14 @@ describe('BondConfig.isValid()', () => {
     sinon.restore();
   });
 
+  it('accepts a list of fan IDs and rejects malformed hide_fan_lights settings', () => {
+    const config = { ip_address: '192.168.1.100', token: 'abc123' };
+    expect(BondConfig.isValid(platform, { ...config, hide_fan_lights: ['abcd1234'] })).to.equal(true);
+    for (const value of ['abcd1234', [123], [''], null]) {
+      expect(BondConfig.isValid(platform, { ...config, hide_fan_lights: value } as BondConfig)).to.equal(false);
+    }
+  });
+
   it('accepts a valid IPv4 address', () => {
     const valid = BondConfig.isValid(platform, {
       ip_address: '192.168.1.100',

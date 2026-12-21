@@ -5,6 +5,7 @@ export interface BondConfig {
   ip_address: string;
   token: string;
   hide_device_ids?: string[];
+  hide_fan_lights?: string[];
   ms_between_actions?: number;
   max_concurrent_requests?: number;
 }
@@ -92,6 +93,12 @@ export namespace BondConfig {
       platform.log.error(`BondConfig ip_address has invalid value: ${config.ip_address}. Expected host or IP with optional port only.`);
     }
     const validToken = evaluate('string', 'token', config.token);
+    const hidden = config.hide_fan_lights;
+    if (hidden !== undefined && (!Array.isArray(hidden) || !hidden.every(id => typeof id === 'string' && id.length > 0))) {
+      platform.log.error('hide_fan_lights must be an array of device IDs.');
+      return false;
+    }
+
     let validHideDeviceIds = true;
 
     if (config.hide_device_ids !== undefined) {
