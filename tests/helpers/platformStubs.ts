@@ -64,6 +64,7 @@ export function createMockBond(stateOverride?: Partial<BondState>) {
       increaseFlame: sinon.stub().resolves(),
       decreaseFlame: sinon.stub().resolves(),
       toggleOpen: sinon.stub().resolves(),
+      hold: sinon.stub().resolves(),
       preset: sinon.stub().resolves(),
       open: sinon.stub().resolves(),
       close: sinon.stub().resolves(),
