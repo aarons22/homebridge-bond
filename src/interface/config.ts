@@ -93,10 +93,25 @@ export namespace BondConfig {
       platform.log.error(`BondConfig ip_address has invalid value: ${config.ip_address}. Expected host or IP with optional port only.`);
     }
     const validToken = evaluate('string', 'token', config.token);
-    const hidden = config.hide_fan_lights;
-    if (hidden !== undefined && (!Array.isArray(hidden) || !hidden.every(id => typeof id === 'string' && id.length > 0))) {
-      platform.log.error('hide_fan_lights must be an array of device IDs.');
-      return false;
+    let validHideFanLights = true;
+
+    if (config.hide_fan_lights !== undefined) {
+      if (!Array.isArray(config.hide_fan_lights)) {
+        platform.log.error('hide_fan_lights must be an array of device IDs.');
+        validHideFanLights = false;
+      } else {
+        validHideFanLights = config.hide_fan_lights.map(id => {
+          if (typeof(id) !== 'string') {
+            platform.log.error(`hide_fan_lights contains invalid value: ${id}. Expected string, got ${typeof(id)}.`);
+            return false;
+          }
+          if (id.length === 0) {
+            platform.log.error('hide_fan_lights contains an empty device ID.');
+            return false;
+          }
+          return true;
+        }).every(v => v === true);
+      }
     }
 
     let validHideDeviceIds = true;
@@ -118,6 +133,6 @@ export namespace BondConfig {
         && Number.isInteger(config.max_concurrent_requests)
         && config.max_concurrent_requests > 0);
 
-    return validIP && validToken && validHideDeviceIds && validSpaceOutActions && validMaxConcurrentRequests;
+    return validIP && validToken && validHideFanLights && validHideDeviceIds && validSpaceOutActions && validMaxConcurrentRequests;
   }
 }

@@ -75,17 +75,20 @@ export class CeilingFanAccessory implements BondAccessory  {
         const light = accessory.getServiceById(platform.Service.Lightbulb, subtype);
         if (light) {
           accessory.removeService(light);
+          this.platform.log(`Removing Service ${light.displayName}`);
         }
       }
       const light = accessory.getService(platform.Service.Lightbulb);
       if (light) {
         accessory.removeService(light);
+        this.platform.log(`Removing Service ${light.displayName}`);
       }
       for (const subtype of ['ToggleState', 'ToggleUpLight', 'ToggleDownLight', 'Dimmer',
         'UpLight', 'DownLight', 'IncreaseBrightness', 'DecreaseBrightness']) {
         const control = accessory.getServiceById(platform.Service.Switch, subtype);
         if (control) {
           accessory.removeService(control);
+          this.platform.log(`Removing Service ${control.displayName}`);
         }
       }
       this.observe(bond);
