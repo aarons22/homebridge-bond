@@ -63,8 +63,14 @@ You can view the backlog of features [here](https://github.com/aarons22/homebrid
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ip_address`   | true   | To get your Bond IP Address, follow the instructions [here](https://github.com/aarons22/homebridge-bond/wiki/Get-Bond-IP-Address). |
 | `token` | true   | This can be found in the Bond app in your Bond Settings. Scroll down until you see `Local Token`. You can tap on the row to copy to your clipboard. |
+| `hide_fan_lights` | false | Array of ceiling fan device IDs on this Bond. Removes light, dimmer and light state switches while retaining fan controls. Remove an ID to restore its lighting services. |
 | `hide_device_ids` | false  | Array of device ids to ignore (i.e. `["1111", "2222"]`) |
 | `ms_between_actions` | false | Space out actions sent to the Bond by at least this many milliseconds. |
+
+If a fan supplies power to smart bulbs, add its Bond device ID to `hide_fan_lights` on that hub
+(for example, `"hide_fan_lights": ["abcd1234"]`) and restart Homebridge. This keeps whole-home
+lighting commands from switching off the fan's light circuit through the plugin. Check scenes and
+automations that use the light before removing it. The setting leaves the physical light state unchanged.
 
 ### Easiest Configuration
 

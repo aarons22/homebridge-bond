@@ -37,6 +37,13 @@
                 "type": "string"
               }
             },
+            "hide_fan_lights": {
+              "title": "Fan device IDs with hidden lights",
+              "description": "Keep fan controls and hide all lighting controls on these fans.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            },
             "ms_between_actions": {
               "title": "Wait between commands",
               "type": "number",

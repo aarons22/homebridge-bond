@@ -60,6 +60,34 @@ function rotationDirection(accessory: MockPlatformAccessory) {
 describe('CeilingFanAccessory', () => {
   afterEach(() => sinon.restore());
 
+  for (const [name, actions] of Object.entries({ single: FAN_ACTIONS_WITH_LIGHT, dual: FAN_ACTIONS_WITH_UPDOWN })) {
+    it('hides and restores cached ' + name + ' lights only on selected fans', () => {
+      const { platform, accessory, device, bond } = buildFan(
+        [...actions, Action.StartDimmer, Action.StartIncreasingBrightness, Action.StartDecreasingBrightness],
+        3, { include_toggle_state: true, include_dimmer: true },
+      );
+      const fan = fanSvc(accessory);
+      const rebuild = (ids: string[]) => new CeilingFanAccessory(
+        platform as unknown as BondPlatform, accessory as unknown as PlatformAccessory,
+        { ...bond, config: { hide_fan_lights: ids } } as unknown as Bond,
+      );
+      const light = () => accessory.getService(ServiceTokens.Lightbulb)
+        || accessory.getServiceById(ServiceTokens.Lightbulb, 'UpLight');
+      rebuild(['another-id']);
+      expect(light()).to.exist;
+      rebuild([device.id]);
+      expect(fanSvc(accessory)).to.equal(fan);
+      expect(light()).to.be.undefined;
+      expect(accessory.getServiceById(ServiceTokens.Lightbulb, 'DownLight')).to.be.undefined;
+      for (const id of ['ToggleState', 'ToggleUpLight', 'ToggleDownLight', 'Dimmer',
+        'UpLight', 'DownLight', 'IncreaseBrightness', 'DecreaseBrightness']) {
+        expect(accessory.getServiceById(ServiceTokens.Switch, id)).to.be.undefined;
+      }
+      rebuild([]);
+      expect(light()).to.exist;
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Service creation
   // -------------------------------------------------------------------------
