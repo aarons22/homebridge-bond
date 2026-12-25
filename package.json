@@ -58,7 +58,7 @@
     "typescript": "^5.7.2"
   },
   "dependencies": {
-    "axios": "1.21.1",
+    "axios": "1.23.0",
     "axios-retry": "4.5.0",
     "biguint-format": "^1.0.2",
     "flake-idgen": "^1.4.0"
