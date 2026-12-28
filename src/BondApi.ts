@@ -242,7 +242,7 @@ export class BondApi {
   }
 
   public stop(device: Device): Promise<void> {
-    return this.request(HTTPMethod.PUT, this.uri.action(device.id, Action.Stop));
+    return this.action(device, Action.Stop);
   }
 
   public setPosition(device: Device, position: number): Promise<void> {

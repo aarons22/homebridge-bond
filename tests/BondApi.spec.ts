@@ -522,6 +522,82 @@ describe('BondApi', () => {
   // -------------------------------------------------------------------------
 
   describe('ms_between_actions queuing', () => {
+
+    it('sends Stop directly when action spacing is disabled', async () => {
+      const device = DeviceFactory.createDevice({ id: 'fan1' });
+
+      nock.disableNetConnect();
+
+      try {
+        const scope = nock(`http://${TEST_IP}`)
+          .matchHeader('BOND-Token', TEST_TOKEN)
+          .put('/v2/devices/fan1/actions/Stop')
+          .reply(200, {});
+
+        await api.stop(device);
+
+        expect(scope.isDone()).to.be.true;
+      } finally {
+        nock.enableNetConnect();
+      }
+    });
+
+
+    for (const scenario of [
+      {
+        name: 'queues Stop after a pending dimmer start',
+        actions: ['TurnOn', 'StartDimmer', 'Stop'],
+      },
+      {
+        name: 'queues Stop before a pending brightness reversal',
+        actions: [
+          'TurnOn',
+          'StartIncreasingBrightness',
+          'Stop',
+          'StartDecreasingBrightness',
+        ],
+      },
+    ]) {
+      it(scenario.name, async () => {
+        const queuedApi = makeApi(platform, 100);
+        const device = DeviceFactory.createDevice({ id: 'fan1' });
+        const calls: string[] = [];
+
+        nock.disableNetConnect();
+
+        try {
+          const scope = nock(`http://${TEST_IP}`)
+            .matchHeader('BOND-Token', TEST_TOKEN);
+
+          for (const action of scenario.actions) {
+            scope.put(`/v2/devices/fan1/actions/${action}`)
+              .reply(function() {
+                calls.push(action);
+                return [200, {}];
+              });
+          }
+
+          queuedApi.toggleFan(device, true);
+
+          if (scenario.actions.includes('StartDimmer')) {
+            queuedApi.startDimmer(device);
+            queuedApi.stop(device);
+          } else {
+            queuedApi.startIncreasingBrightness(device);
+            queuedApi.stop(device);
+            queuedApi.startDecreasingBrightness(device);
+          }
+
+          await new Promise(r => setTimeout(r, 650));
+
+          expect(scope.isDone()).to.be.true;
+          expect(calls).to.deep.equal(scenario.actions);
+        } finally {
+          nock.enableNetConnect();
+        }
+      });
+    }
+
     it('fires the first action immediately and queues the second', async () => {
       const queuedApi = makeApi(platform, 50); // 50ms between actions
       const device = DeviceFactory.createDevice({ id: 'fan1' });
