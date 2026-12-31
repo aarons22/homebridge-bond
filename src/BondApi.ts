@@ -29,7 +29,12 @@ export class BondApi {
   private activeRequests = 0;
   private pendingRequests: Array<() => void> = [];
   private queueNextRequest = false;
-  private requestQueue: {device: Device, action: Action, body: unknown}[] = [];
+  private requestQueue: {
+    device: Device,
+    action: Action,
+    body: unknown,
+    resolve: (request: Promise<void>) => void,
+  }[] = [];
 
   private formatAxiosError(error: AxiosError): string {
     const status = error.response?.status;
@@ -128,20 +133,33 @@ export class BondApi {
 
   private queueRequest(device: Device, action: Action, body: unknown): Promise<void> {
     if (this.queueNextRequest) {
-      this.requestQueue.push({device, action, body});
-    } else {
-      this.queueNextRequest = true;
-      this.request(HTTPMethod.PUT, this.uri.action(device.id, action), body);
-      setTimeout(() => this.unQueueRequest(), this.ms_between_actions);
+      return new Promise<void>(resolve => {
+        this.requestQueue.push({device, action, body, resolve});
+      });
     }
-    return Promise.resolve();
+
+    this.queueNextRequest = true;
+
+    try {
+      const request = this.request(HTTPMethod.PUT, this.uri.action(device.id, action), body);
+      setTimeout(() => this.unQueueRequest(), this.ms_between_actions);
+      return request;
+    } catch (error) {
+      this.queueNextRequest = false;
+      return Promise.reject(error);
+    }
   }
 
   private unQueueRequest() {
     const next = this.requestQueue.shift();
     if (next) {
-      this.request(HTTPMethod.PUT, this.uri.action(next.device.id, next.action), next.body);
-      setTimeout(() => this.unQueueRequest(), this.ms_between_actions);
+      try {
+        next.resolve(this.request(HTTPMethod.PUT, this.uri.action(next.device.id, next.action), next.body));
+      } catch (error) {
+        next.resolve(Promise.reject(error));
+      } finally {
+        setTimeout(() => this.unQueueRequest(), this.ms_between_actions);
+      }
     } else {
       this.queueNextRequest = false;
     }
